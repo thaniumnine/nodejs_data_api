@@ -3,7 +3,7 @@
   import { JwtAuthGuard } from  '../auth/jwt-auth.guard';
   import { number, string } from 'zod';
   import {  FddHistoryData, FddHistoryService} from './fdd-history.service'
-import { OrganisationAccessGuard } from 'src/auth/organisation-access.guard';
+import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/types/authenticated-user.type';
 

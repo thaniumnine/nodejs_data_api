@@ -3,8 +3,7 @@ import { DatabaseService } from "../database/database.service";
 import { FddHistoryName } from "../database/db.types";
 import { OrganisationService } from "../organisations/organisations.service";
 import { DeviceIdentifierService, IDENTIFIER_TABLE_NAME } from "../deviceIdentifier/device-identifier.service";
-import { AuditLogModule } from '../auditLogs/audit-log.module';
-import { AuditLogService } from "src/auditLogs/audit-log.service";
+import { AuditLogService } from '../auditLogs/audit-log.service';
 
 export type FddHistoryRecord = {
   timestamp: string;
