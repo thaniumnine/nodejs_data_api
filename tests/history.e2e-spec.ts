@@ -2,52 +2,57 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
 import { JwtAuthGuard } from '../src/auth/jwt-auth.guard';
 import { AppModule } from '../src/app.module';
+import { OrganisationAccessGuard } from '../src/auth/organisation-access.guard';
 
 
- const historyData =  [{
-      "version": "1.4.2",
-      "timestamp": "1973-03-25T16:16:31.000Z",
-      "points": {
-        "co2_level": {
-          "present_value": 551
-        },
-        "total_volatile_organic_compounds": {
-          "present_value": 31
-        },
-        "air_quality_index": {
-          "present_value": "Excellent"
-        },
-        "temperature": {
-          "present_value": 21.8
-        },
-        "pressure": {
-          "present_value": 1009
-        },
-        "humidity": {
-          "present_value": 32
-        },
-        "minute_sound_level": {
-          "present_value": 48
-        },
-        "illuminance_sensor": {
-          "present_value": 10
-        }
-      }
+const historyData = [{
+  "version": "1.4.2",
+  "timestamp": "1973-03-25T16:16:31.000Z",
+  "points": {
+    "co2_level": {
+      "present_value": 551
+    },
+    "total_volatile_organic_compounds": {
+      "present_value": 31
+    },
+    "air_quality_index": {
+      "present_value": "Excellent"
+    },
+    "temperature": {
+      "present_value": 21.8
+    },
+    "pressure": {
+      "present_value": 1009
+    },
+    "humidity": {
+      "present_value": 32
+    },
+    "minute_sound_level": {
+      "present_value": 48
+    },
+    "illuminance_sensor": {
+      "present_value": 10
     }
-    ]
+  }
+}
+]
 
 
 
 describe('History E2E', () => {
   let app: NestFastifyApplication;
-  
 
-  
+
+
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
       .overrideGuard(JwtAuthGuard)
+      .useValue({
+        canActivate: () => true,
+      })
+      .overrideGuard(OrganisationAccessGuard)
       .useValue({
         canActivate: () => true,
       })
@@ -70,7 +75,7 @@ describe('History E2E', () => {
     const result = await app.inject({
       method: 'POST',
       url: `/organisations/simmtronic/buildings/GB-LON-9212/levels/level-01/devices/QSE-999996/history`,
-      payload:     {"items":historyData}
+      payload: { "items": historyData }
     });
     expect(result.statusCode).toEqual(201);
   });

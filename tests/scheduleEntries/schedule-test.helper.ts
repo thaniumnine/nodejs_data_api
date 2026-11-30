@@ -8,6 +8,8 @@ import { AppModule } from '../../src/app.module';
 import { sql } from 'kysely';
 import { DatabaseService } from '../../src/database/database.service';
 import { OrganisationService } from '../../src/organisations/organisations.service';
+import { ExecutionContext } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 
 export const organisation = 'simmtronic';
 export const baseUrl = `/organisations/${organisation}`;
@@ -17,6 +19,10 @@ export const testTaskId = 1;
 const testDeviceId = 'QSE-TEST-SCHEDULE-1970';
 const testRuleId = 'FDD_TEST_SCHEDULING';
 const testEngineerId = 'test-schedule-engineer';
+const scheduleTestUserIds = new WeakMap<
+    NestFastifyApplication,
+    string
+>();
 
 async function seedScheduleTestData(app: NestFastifyApplication) {
     const database = app.get(DatabaseService);
@@ -225,12 +231,32 @@ async function seedScheduleTestData(app: NestFastifyApplication) {
 }
 
 export async function createScheduleTestApp(): Promise<NestFastifyApplication> {
+    const actorId = randomUUID();
+
+    let testUser: {
+        id: string;
+        email: string;
+        roles: string[];
+        sessionId: string;
+        orgRefIds: string[];
+    } | undefined;
+
     const moduleRef: TestingModule = await Test.createTestingModule({
         imports: [AppModule],
     })
         .overrideGuard(JwtAuthGuard)
         .useValue({
-            canActivate: () => true,
+            canActivate: (context: ExecutionContext) => {
+                if (!testUser) {
+                    throw new Error('Test user has not been initialised');
+                }
+
+                const request = context.switchToHttp().getRequest();
+
+                request.user = testUser;
+
+                return true;
+            },
         })
         .compile();
 
@@ -242,7 +268,48 @@ export async function createScheduleTestApp(): Promise<NestFastifyApplication> {
         await app.init();
         await app.getHttpAdapter().getInstance().ready();
 
+        // Existing fixture setup and database safety checks.
         await seedScheduleTestData(app);
+
+        const database = app.get(DatabaseService);
+        const organisationService = app.get(OrganisationService);
+
+        const metadata =
+            await organisationService.queryOrganisationMetadata(organisation);
+
+        const email = `schedule-test-${actorId}@example.com`;
+        const orgRefId = String(metadata.id);
+
+        await sql`
+            INSERT INTO public.users (
+                id,
+                email,
+                password_hash,
+                display_name,
+                roles,
+                is_active,
+                org_ref_ids
+            )
+            VALUES (
+                ${actorId}::uuid,
+                ${email},
+                'test-only',
+                'Scheduling Test Admin',
+                '["admin"]'::jsonb,
+                true,
+                ARRAY[${orgRefId}::bigint]
+            )
+        `.execute(database.db);
+
+        scheduleTestUserIds.set(app, actorId);
+
+        testUser = {
+            id: actorId,
+            email,
+            roles: ['admin'],
+            sessionId: randomUUID(),
+            orgRefIds: [orgRefId],
+        };
 
         return app;
     } catch (error) {
@@ -256,6 +323,23 @@ export async function cleanupScheduleTestData(
     app: NestFastifyApplication,
 ): Promise<void> {
     const database = app.get(DatabaseService);
+    const actorId = scheduleTestUserIds.get(app);
+
+    if (actorId) {
+        await database.db.transaction().execute(async trx => {
+            await trx
+                .deleteFrom('api_audit_logs')
+                .where('user_id', '=', actorId)
+                .execute();
+
+            await trx
+                .deleteFrom('users')
+                .where('id', '=', actorId)
+                .execute();
+        });
+
+        scheduleTestUserIds.delete(app);
+    }
     const organisationService = app.get(OrganisationService);
 
     const metadata =
