@@ -8,6 +8,7 @@ import { sql } from 'kysely';
 import { DatabaseService } from '../../src/database/database.service';
 import { OrganisationService } from '../../src/organisations/organisations.service';
 import { TaskEntriesService } from '../../src/task-entries/task-entries.service';
+import { AuditLogService } from '../../src/auditLogs/audit-log.service';
 
 describe('Task Entries - mocked tests', () => {
     let service: TaskEntriesService;
@@ -20,6 +21,12 @@ describe('Task Entries - mocked tests', () => {
         executeTakeFirst: jest.Mock;
     };
     let trx: { insertInto: jest.Mock };
+
+    let auditLogService: {
+        record: jest.Mock;
+    };
+
+    const actorUserId = '00000000-0000-4000-8000-000000000001';
 
     beforeEach(() => {
         // Mock INSERT queries.
@@ -51,9 +58,14 @@ describe('Task Entries - mocked tests', () => {
                 .mockResolvedValue({ id: 1 }),
         };
 
+        auditLogService = {
+            record: jest.fn().mockResolvedValue(undefined),
+        };
+
         service = new TaskEntriesService(
             database as unknown as DatabaseService,
             organisationService as unknown as OrganisationService,
+            auditLogService as unknown as AuditLogService,
         );
 
         // Prevent raw SQL queries reaching PostgreSQL.
@@ -76,19 +88,19 @@ describe('Task Entries - mocked tests', () => {
 
     it('POST - reject empty assignment list', async () => {
         await expect(
-            service.createTask('simmtronic', []),
+            service.createTask('simmtronic', [], actorUserId),
         ).rejects.toThrow(BadRequestException);
     });
 
     it('POST - reject duplicate assignment IDs', async () => {
         await expect(
-            service.createTask('simmtronic', ['10', '10']),
+            service.createTask('simmtronic', ['10', '10'], actorUserId),
         ).rejects.toThrow('Provide unique, valid assignment IDs.');
     });
 
     it('POST - reject invalid assignment ID', async () => {
         await expect(
-            service.createTask('simmtronic', ['invalid']),
+            service.createTask('simmtronic', ['invalid'], actorUserId),
         ).rejects.toThrow(BadRequestException);
     });
 
@@ -105,6 +117,7 @@ describe('Task Entries - mocked tests', () => {
         const result = await service.createTask(
             'simmtronic',
             ['10', '11'],
+            actorUserId
         );
 
         expect(result).toEqual({
@@ -121,6 +134,22 @@ describe('Task Entries - mocked tests', () => {
         ]);
 
         expect(insertQuery.execute).toHaveBeenCalledTimes(1);
+
+        expect(auditLogService.record).toHaveBeenCalledTimes(1);
+
+        expect(auditLogService.record).toHaveBeenCalledWith(
+            trx,
+            {
+                userId: actorUserId,
+                orgRefId: '1',
+                action: 'CREATE_TASK',
+                actionInfo: {
+                    http_method: 'POST',
+                    task_id: '50',
+                    assignment_ids: ['10', '11'],
+                },
+            },
+        );
     });
 
     it('POST - reject assignments outside the organisation', async () => {
@@ -130,7 +159,7 @@ describe('Task Entries - mocked tests', () => {
         });
 
         await expect(
-            service.createTask('simmtronic', ['10', '11']),
+            service.createTask('simmtronic', ['10', '11'], actorUserId),
         ).rejects.toThrow(NotFoundException);
 
         expect(trx.insertInto).not.toHaveBeenCalled();
@@ -160,6 +189,7 @@ describe('Task Entries - mocked tests', () => {
         await expect(
             service.getTask('simmtronic', 'invalid'),
         ).rejects.toThrow(BadRequestException);
+        expect(auditLogService.record).not.toHaveBeenCalled();
     });
 
     it('GET - retrieve an existing task', async () => {
@@ -185,6 +215,7 @@ describe('Task Entries - mocked tests', () => {
         await expect(
             service.getTask('simmtronic', '999'),
         ).rejects.toThrow(NotFoundException);
+        expect(auditLogService.record).not.toHaveBeenCalled();
     });
 
     // -----------------------------------------
@@ -197,7 +228,7 @@ describe('Task Entries - mocked tests', () => {
         });
 
         await expect(
-            service.addAssignmentToTask('simmtronic', '50', '12'),
+            service.addAssignmentToTask('simmtronic', '50', '12', actorUserId),
         ).rejects.toThrow(NotFoundException);
 
         expect(trx.insertInto).not.toHaveBeenCalled();
@@ -216,11 +247,11 @@ describe('Task Entries - mocked tests', () => {
         insertQuery.executeTakeFirst.mockResolvedValueOnce(undefined);
 
         await expect(
-            service.addAssignmentToTask('simmtronic', '50', '12'),
+            service.addAssignmentToTask('simmtronic', '50', '12', actorUserId),
         ).rejects.toThrow(ConflictException);
     });
 
-    it('PATCH - add assignment to existing task', async () => {
+    it('POST - add assignment to existing task', async () => {
         sqlExecute
             .mockResolvedValueOnce({
                 rows: [{ org_id: '1' }],
@@ -239,6 +270,7 @@ describe('Task Entries - mocked tests', () => {
             'simmtronic',
             '50',
             '12',
+            actorUserId
         );
 
         expect(insertQuery.values).toHaveBeenCalledWith({
@@ -252,5 +284,21 @@ describe('Task Entries - mocked tests', () => {
             task_id: '50',
             assignment_ids: ['10', '12'],
         });
+
+        expect(auditLogService.record).toHaveBeenCalledTimes(1);
+
+        expect(auditLogService.record).toHaveBeenCalledWith(
+            trx,
+            {
+                userId: actorUserId,
+                orgRefId: '1',
+                action: 'ADD_TASK_ASSIGNMENT',
+                actionInfo: {
+                    http_method: 'POST',
+                    task_id: '50',
+                    assignment_id: '12',
+                },
+            },
+        );
     });
 });
