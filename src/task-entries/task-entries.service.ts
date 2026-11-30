@@ -8,6 +8,7 @@ import { sql, type Transaction } from 'kysely';
 import { DatabaseService } from '../database/database.service';
 import type { DB } from '../database/db.types';
 import { OrganisationService } from '../organisations/organisations.service';
+import { AuditLogService } from '../auditLogs/audit-log.service';
 
 // A task groups one or more FDD assignments.
 export type TaskRecord = {
@@ -24,7 +25,8 @@ export class TaskEntriesService {
   constructor(
     private readonly database: DatabaseService,
     private readonly organisationService: OrganisationService,
-  ) {}
+    private readonly auditLogService: AuditLogService,
+  ) { }
 
   // Check that all requested assignments belong to the organisation.
   private async requireAssignments(
@@ -58,6 +60,7 @@ export class TaskEntriesService {
   async createTask(
     organisation: string,
     assignmentIds: string[],
+    actorUserId: string,
   ): Promise<TaskRecord> {
     if (
       !assignmentIds.length ||
@@ -98,6 +101,17 @@ export class TaskEntriesService {
         )
         .execute();
 
+
+      await this.auditLogService.record(trx, {
+        userId: actorUserId,
+        orgRefId: String(metadata.id),
+        action: 'CREATE_TASK',
+        actionInfo: {
+          http_method: 'POST',
+          task_id: String(taskId),
+          assignment_ids: assignmentIds,
+        },
+      });
       return {
         task_id: taskId,
         assignment_ids: assignmentIds,
@@ -178,6 +192,7 @@ export class TaskEntriesService {
     organisation: string,
     taskId: string,
     assignmentId: string,
+    actorUserId: string,
   ): Promise<TaskRecord> {
     if (!validId(taskId) || !validId(assignmentId)) {
       throw new BadRequestException('Invalid task or assignment ID.');
@@ -229,6 +244,17 @@ export class TaskEntriesService {
         )
         .returning('task_id')
         .executeTakeFirst();
+
+      await this.auditLogService.record(trx, {
+        userId: actorUserId,
+        orgRefId: String(metadata.id),
+        action: 'ADD_TASK_ASSIGNMENT',
+        actionInfo: {
+          http_method: 'POST',
+          task_id: taskId,
+          assignment_id: assignmentId,
+        },
+      });
 
       if (!inserted) {
         throw new ConflictException(

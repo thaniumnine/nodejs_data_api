@@ -12,6 +12,9 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { TaskEntriesService } from './task-entries.service';
 import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../common/types/authenticated-user.type';
+
 
 // Validate PostgreSQL BIGINT IDs.
 const idSchema = z.string().refine(
@@ -50,10 +53,12 @@ export class TaskEntriesController {
     @Param('organisation') organisation: string,
     @Body(new ZodValidationPipe(createTaskSchema))
     body: CreateTaskBody,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.taskEntriesService.createTask(
       organisation,
       body.assignment_ids,
+      user.id,
     );
   }
 
@@ -86,11 +91,13 @@ export class TaskEntriesController {
     taskId: string,
     @Body(new ZodValidationPipe(addAssignmentSchema))
     body: AddAssignmentBody,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.taskEntriesService.addAssignmentToTask(
       organisation,
       taskId,
       body.assignment_id,
+      user.id,
     );
   }
 }
