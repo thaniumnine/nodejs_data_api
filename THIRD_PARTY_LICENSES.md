@@ -86,15 +86,3 @@ Commercial use, modification and distribution are permitted. When distributing t
 Commercial use, modification and redistribution are permitted. Source redistributions must preserve the copyright, conditions and disclaimer; binary redistributions must reproduce them in accompanying documentation or other distribution materials. There is no general obligation to publish proprietary source code and no express patent grant.
 
 [BSD 2-Clause license text (Open Source Initiative)](https://opensource.org/license/bsd-2-clause)
-
-## 6. Practical compliance checklist
-
-- [ ] **Resolve and record installed versions.** Use the committed lockfile and reproducible install for the release; collect both production and development dependency trees.
-
-- [ ] **Review the full dependency graph.** Inspect license expressions, actual LICENSE/COPYING/NOTICE files, bundled code and any unknown, custom or copyleft licenses. Include generated output when it contains third-party code.
-
-- [ ] **Prepare release notices.** Maintain a `THIRD-PARTY-NOTICES` file or equivalent with package names, resolved versions, actual copyright notices, required full license text and applicable NOTICE content. Preserve all applicable upstream notices, including the original Helmet attribution.
-
-- [ ] **Check delivery and retain evidence.** For customer-delivered software, images, installers or source, ensure notices accompany the distributed components. For hosted-only use, redistribution conditions generally differ; retain required notices in copies and review any code sent to customers. Store the inventory and rerun checks when dependencies or release artifacts change.
-
-Assessment: the identified direct-package licenses are compatible in principle with proprietary commercial software, provided their conditions are met. Final release compliance requires verification of actual installed and distributed components; this register is not a legal opinion or a complete third-party notice bundle.
