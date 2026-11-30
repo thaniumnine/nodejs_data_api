@@ -4,6 +4,8 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { FddCommentService } from './fdd-comment.service';
 import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../common/types/authenticated-user.type';
 
 const fddAssignmentIdSchema = z.string().refine(
   (id) => /^[1-9]\d*$/.test(id) && BigInt(id) <= 9223372036854775807n,
@@ -32,12 +34,14 @@ export class FddCommentController {
     fddAssignmentId: string,
     @Body(new ZodValidationPipe(createCommentSchema))
     body: CreateCommentBody,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.commentService.createComment(
       organisation,
       fddAssignmentId,
       body.comment,
       body.firebase_user_id,
+      user.id,
       body.remaining_minutes,
       body.minutes_worked,
     );
