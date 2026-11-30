@@ -10,6 +10,7 @@ import {
 import { AuditLogService } from '../auditLogs/audit-log.service';
 import type { JsonValue } from '../database/db.types';
 
+
 const SCHEDULE_ENTRIES_TABLE_NAME = 'schedule_entries';
 
 export type ScheduleEntryRecord = {
@@ -112,6 +113,7 @@ export class ScheduleEntriesService {
         organisation: string,
         taskId: string,
         input: CreateScheduleEntryInput,
+        actorUserId: string,
     ): Promise<ScheduleEntryRecord> {
 
         await this.requireTask(organisation, taskId);
@@ -125,6 +127,7 @@ export class ScheduleEntriesService {
             organisation,
             taskId,
             scheduleInput,
+            actorUserId,
             implementation_cost_gbp,
         );
 
@@ -224,6 +227,7 @@ export class ScheduleEntriesService {
                 taskId,
                 entryId,
                 { ...input, scheduled_time: input.scheduled_time },
+                actorUserId,
             );
 
             return this.getScheduleEntry(taskId, entryId);
@@ -280,6 +284,7 @@ export class ScheduleEntriesService {
         entryId: string,
         scheduledTime: string,
         transfer: ScheduleTransfer,
+        actorUserId: string,
     ): Promise<ScheduleEntryRecord> {
 
         await this.requireTask(organisation, taskId);
@@ -289,6 +294,7 @@ export class ScheduleEntriesService {
             taskId,
             entryId,
             { scheduled_time: scheduledTime },
+            actorUserId,
             transfer,
         );
 

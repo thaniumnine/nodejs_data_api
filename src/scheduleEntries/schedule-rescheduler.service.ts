@@ -9,6 +9,7 @@ import { dayKey } from './schedule-date.utils';
 import { planScheduleMoves, type ScheduleMove } from './schedule-planner';
 import { ForbiddenException } from '@nestjs/common';
 import { calculateEstimatedMinutes } from './schedule-duration.utils';
+import { AuditLogService } from '../auditLogs/audit-log.service';
 
 const SCHEDULE_ENTRIES_TABLE_NAME = 'schedule_entries';
 
@@ -38,6 +39,7 @@ export class ScheduleReschedulerService {
     constructor(
         private readonly database: DatabaseService,
         private readonly organisationService: OrganisationService,
+        private readonly auditLogService: AuditLogService,
     ) { }
 
     async reschedule(
@@ -45,6 +47,7 @@ export class ScheduleReschedulerService {
         taskId: string,
         entryId: string,
         input: RescheduleInput,
+        actorUserId: string,
         transfer?: ScheduleTransfer,
     ): Promise<void> {
         await this.schedule(
@@ -52,6 +55,7 @@ export class ScheduleReschedulerService {
             taskId,
             entryId,
             input,
+            actorUserId,
             transfer,
         );
     }
@@ -60,6 +64,7 @@ export class ScheduleReschedulerService {
         organisation: string,
         taskId: string,
         input: RescheduleInput,
+        actorUserId: string,
         implementationCostGbp?: number,
     ): Promise<string> {
         return this.schedule(
@@ -67,6 +72,7 @@ export class ScheduleReschedulerService {
             taskId,
             null,
             input,
+            actorUserId,
             undefined,
             implementationCostGbp,
         );
@@ -77,12 +83,23 @@ export class ScheduleReschedulerService {
         taskId: string,
         existingEntryId: string | null,
         input: RescheduleInput,
+        actorUserId: string,
         transfer?: ScheduleTransfer,
         implementationCostGbp?: number,
     ): Promise<string> {
         const scheduledTime = input.scheduled_time;
         const metadata =
             await this.organisationService.queryOrganisationMetadata(organisation);
+
+        const action = existingEntryId === null
+            ? 'CREATE_SCHEDULE_ENTRY'
+            : transfer
+                ? 'TRANSFER_SCHEDULE_ENTRY'
+                : 'UPDATE_SCHEDULE_ENTRY';
+
+        const httpMethod = existingEntryId === null
+            ? 'POST'
+            : 'PATCH';
 
         // Read, calculate and save all changes in one transaction. if 
         return this.database.db.transaction().execute(async trx => {
@@ -112,7 +129,23 @@ export class ScheduleReschedulerService {
 
                 entryId = created.id;
 
-                if (isCancelled) return entryId;
+                if (isCancelled) {
+                    await this.auditLogService.record(trx, {
+                        userId: actorUserId,
+                        orgRefId: String(metadata.id),
+                        action,
+                        actionInfo: {
+                            http_method: httpMethod,
+                            task_id: taskId,
+                            entry_id: entryId,
+                            scheduled_time: input.scheduled_time,
+                            status: 'Cancelled',
+                            is_locked: input.is_locked ?? false,
+                        },
+                    });
+
+                    return entryId;
+                }
             }
             const source = await trx
                 .selectFrom(SCHEDULE_ENTRIES_TABLE_NAME)
@@ -477,6 +510,31 @@ export class ScheduleReschedulerService {
                     );
                 }
             }
+
+            await this.auditLogService.record(trx, {
+                userId: actorUserId,
+                orgRefId: String(metadata.id),
+                action,
+                actionInfo: {
+                    http_method: httpMethod,
+                    task_id: taskId,
+                    entry_id: entryId,
+                    requested_scheduled_time: input.scheduled_time,
+                    status: input.status ?? 'Planned',
+                    is_locked: input.is_locked ?? false,
+
+                    ...(transfer ? {
+                        source_firebase_user_id: transfer.sourceUserId,
+                        target_firebase_user_id: transfer.targetUserId,
+                    } : {}),
+
+                    affected_entries: proposedMoves.map(move => ({
+                        entry_id: move.entryId,
+                        task_id: move.taskId,
+                        scheduled_time: move.scheduledTime,
+                    })),
+                },
+            });
             return entryId;
         });
     }

@@ -15,6 +15,7 @@ import { ScheduleEntriesService } from './schedule-entries.service';
 import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../common/types/authenticated-user.type';
+import { AuthService } from 'src/auth/auth.service';
 
 // Validate task IDs as positive PostgreSQL BIGINTs.
 const taskIdSchema = z.string().refine(
@@ -84,11 +85,13 @@ export class ScheduleEntriesController {
     taskId: string,
     @Body(new ZodValidationPipe(createScheduleEntrySchema))
     body: CreateScheduleEntryBody,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.scheduleEntriesService.createScheduleEntry(
       organisation,
       taskId,
       body,
+      user.id,
     );
   }
 
@@ -138,6 +141,7 @@ export class ScheduleEntriesController {
 
     @Body(new ZodValidationPipe(transferScheduleEntrySchema))
     body: TransferScheduleEntryBody,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     if (
       process.env.ENABLE_LOCAL_SCHEDULE_TRANSFERS !== 'true' ||
@@ -155,6 +159,7 @@ export class ScheduleEntriesController {
         sourceUserId: body.source_firebase_user_id,
         targetUserId: body.target_firebase_user_id,
       },
+      user.id,
     );
   }
 }
