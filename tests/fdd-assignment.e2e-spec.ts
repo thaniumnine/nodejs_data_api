@@ -2,13 +2,24 @@ import { NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../src/database/database.service';
 import { OrganisationService } from '../src/organisations/organisations.service';
 import { FddAssignmentService } from '../src/fddAssignment/fdd-assignment.service';
+import { AuditLogService } from '../src/auditLogs/audit-log.service';
+import { audit } from 'rxjs';
 
 describe('FDD Assignment Service - mocked tests', () => {
     let service: FddAssignmentService;
     let database: {
         query: jest.Mock;
-        db: { insertInto: jest.Mock };
+        db: {
+            insertInto: jest.Mock;
+            transaction: jest.Mock;
+        };
     };
+
+    let auditLogService: {
+        record: jest.Mock;
+    };
+
+    const actorUserId = '00000000-0000-4000-8000-000000000001';
     let insertQuery: {
         values: jest.Mock;
         returning: jest.Mock;
@@ -26,9 +37,28 @@ describe('FDD Assignment Service - mocked tests', () => {
             }),
         };
 
+        const trx = {
+            insertInto: jest.fn(() => insertQuery),
+        };
+
         database = {
-            query: jest.fn().mockResolvedValue({ rows: [{ id: '10' }], rowCount: 1 }),
-            db: { insertInto: jest.fn(() => insertQuery) },
+            query: jest.fn().mockResolvedValue({
+                rows: [{ id: '10' }],
+                rowCount: 1
+            }),
+            db: {
+                ...trx,
+                transaction: jest.fn().mockReturnValue({
+                    execute: jest.fn(
+                        async (callback: (transaction: typeof trx) => Promise<unknown>) =>
+                            callback(trx)
+                    ),
+                }),
+            },
+        };
+
+        auditLogService = {
+            record: jest.fn().mockResolvedValue(undefined),
         };
 
         const organisationService = {
@@ -38,11 +68,12 @@ describe('FDD Assignment Service - mocked tests', () => {
         service = new FddAssignmentService(
             database as unknown as DatabaseService,
             organisationService as unknown as OrganisationService,
+            auditLogService as unknown as AuditLogService,
         );
     });
 
     it('creates an assignment when the FDD finding belongs to the organisation', async () => {
-        const result = await service.createAssignment('simmtronic', '10', 'engineer-1');
+        const result = await service.createAssignment('simmtronic', '10', 'engineer-1', actorUserId);
 
         expect(database.query).toHaveBeenCalledWith(
             expect.stringContaining('di.org_ref_id = $2'),
@@ -54,15 +85,34 @@ describe('FDD Assignment Service - mocked tests', () => {
             firebase_user_id: 'engineer-1',
         });
         expect(result).toEqual(expect.objectContaining({ id: '20', fdd_history_id: '10' }));
+
+        expect(auditLogService.record).toHaveBeenCalledTimes(1);
+
+        expect(auditLogService.record).toHaveBeenCalledWith(
+            expect.anything(),
+            {
+                userId: actorUserId,
+                orgRefId: '7',
+                action: 'CREATE_FDD_ASSIGNMENT',
+                actionInfo: {
+                    http_method: 'POST',
+                    assignment_id: '20',
+                    fdd_history_id: '10',
+                    firebase_user_id: 'engineer-1'
+                }
+            }
+        );
     });
 
     it('rejects assignment creation for a missing or foreign FDD finding', async () => {
         database.query.mockResolvedValueOnce({ rows: [], rowCount: 0 });
 
-        await expect(service.createAssignment('simmtronic', '999', 'engineer-1'))
+        await expect(service.createAssignment('simmtronic', '999', 'engineer-1', actorUserId))
             .rejects.toThrow(NotFoundException);
 
         expect(database.db.insertInto).not.toHaveBeenCalled();
+        expect(auditLogService.record).not.toHaveBeenCalled();
+        expect(database.db.transaction).not.toHaveBeenCalled();
     });
 
     it('lists assignments newest first for a valid FDD finding', async () => {

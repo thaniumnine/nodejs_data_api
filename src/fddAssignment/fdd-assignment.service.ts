@@ -3,6 +3,7 @@ import { DatabaseService } from '../database/database.service';
 import { FddAssignmentName, FddHistoryName } from '../database/db.types';
 import { OrganisationService } from '../organisations/organisations.service';
 import { quoteIdentifier } from '../common/sql/identifiers';
+import { AuditLogService } from '../auditLogs/audit-log.service';
 
 const FDD_ASSIGNMENT_TABLE_NAME = 'sim_fdd_assignment';
 const FDD_HISTORY_TABLE_NAME = 'sim_fdd_history';
@@ -19,13 +20,15 @@ export class FddAssignmentService {
   constructor(
     private readonly database: DatabaseService,
     private readonly organisationService: OrganisationService,
+    private readonly auditLogService: AuditLogService,
   ) { }
 
 
   async createAssignment(
     organisation: string,
     fddHistoryId: string,
-    firebaseUserId: string
+    firebaseUserId: string,
+    actorUserId: string, //actorUseId is the user making the assignment
   ) {
     const metadata =
       await this.organisationService.queryOrganisationMetadata(organisation);
@@ -51,20 +54,37 @@ export class FddAssignmentService {
     }
 
     // Create assignment linked to the history record
-    return this.database.db
-      .insertInto(assignmentTableName)
-      .values({
-        fdd_history_id: fddHistoryId,
-        firebase_user_id: firebaseUserId
-      })
-      .returning([
-        'id',
-        'fdd_history_id',
-        'timestamp',
-        'firebase_user_id'
-      ])
-      .executeTakeFirstOrThrow();
+    return this.database.db.transaction().execute(async (trx) => {
+      const assignment = await trx
+        .insertInto(assignmentTableName)
+        .values({
+          fdd_history_id: fddHistoryId,
+          firebase_user_id: firebaseUserId
+        })
+        .returning([
+          'id',
+          'fdd_history_id',
+          'timestamp',
+          'firebase_user_id'
+        ])
+        .executeTakeFirstOrThrow();
+
+      await this.auditLogService.record(trx, {
+        userId: actorUserId,
+        orgRefId: String(metadata.id),
+        action: 'CREATE_FDD_ASSIGNMENT',
+        actionInfo: {
+          http_method: 'POST',
+          assignment_id: String(assignment.id),
+          fdd_history_id: fddHistoryId,
+          firebase_user_id: firebaseUserId
+        }
+      });
+
+      return assignment;
+    });
   }
+
 
 
 
@@ -111,24 +131,24 @@ export class FddAssignmentService {
   }
 
 
-async listUnscheduledAssignments(
+  async listUnscheduledAssignments(
     organisation: string,
     firebaseUserId: string,
-) {
+  ) {
     const metadata =
-        await this.organisationService.queryOrganisationMetadata(organisation);
+      await this.organisationService.queryOrganisationMetadata(organisation);
 
     const result = await this.database.query<{
-        fdd_history_id: string;
-        assignment_id: string;
-        firebase_user_id: string;
-        rule_id: string;
-        room: string;
-        building: string;
-        level: string;
-        device_id: string;
+      fdd_history_id: string;
+      assignment_id: string;
+      firebase_user_id: string;
+      rule_id: string;
+      room: string;
+      building: string;
+      level: string;
+      device_id: string;
     }>(
-        `
+      `
         WITH latest_assignments AS (
             SELECT DISTINCT ON (fdd_history_id)
                 id,
@@ -166,14 +186,14 @@ async listUnscheduledAssignments(
           )
         ORDER BY h.id DESC
         `,
-        [metadata.id, firebaseUserId],
+      [metadata.id, firebaseUserId],
     );
 
     return {
-        records: result.rows,
-        count: result.rows.length,
+      records: result.rows,
+      count: result.rows.length,
     };
-}
+  }
 
 
 
