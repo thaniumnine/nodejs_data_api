@@ -19,6 +19,7 @@
     "iterate:deviceType": "tsx scripts/iterate-types-json-into-table-deviceType.ts",
     "insert-new:organisation": "tsx scripts/insert-new-organisation.ts",
     "create_new_aggregation_record_tables" : "tsx scripts/create_new_aggregation_record_tables.ts",
+    "docs:dev": "npx http-server docs -a 127.0.0.1 -p 8080",
   
     "test": "jest",
     "test:e2e": "jest --config ./tests/jest-e2e.config.json",
