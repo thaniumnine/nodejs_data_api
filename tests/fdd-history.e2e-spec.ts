@@ -2,7 +2,6 @@ import { DatabaseService } from '../src/database/database.service';
 import { OrganisationService } from '../src/organisations/organisations.service';
 import { DeviceIdentifierService } from '../src/deviceIdentifier/device-identifier.service';
 import { FddHistoryService } from '../src/fddHistory/fdd-history.service';
-import { AuditLogService } from '../src/auditLogs/audit-log.service';
 
 describe('FDD History Service - mocked tests', () => {
     let service: FddHistoryService;
@@ -13,10 +12,6 @@ describe('FDD History Service - mocked tests', () => {
             insertInto: jest.Mock;
             transaction: jest.Mock;
         };
-    };
-
-    let auditLogService: {
-        record: jest.Mock;
     };
 
     const actorUserId = '00000000-0000-4000-8000-000000000001';
@@ -77,15 +72,10 @@ describe('FDD History Service - mocked tests', () => {
             findDeviceIdentifier: jest.fn().mockResolvedValue(null),
         };
 
-        auditLogService = {
-            record: jest.fn().mockResolvedValue(undefined),
-        };
-
         service = new FddHistoryService(
             database as unknown as DatabaseService,
             organisationService as unknown as OrganisationService,
-            identifierService as unknown as DeviceIdentifierService,
-            auditLogService as unknown as AuditLogService,
+            identifierService as unknown as DeviceIdentifierService
         );
     });
 
@@ -109,7 +99,6 @@ describe('FDD History Service - mocked tests', () => {
             'GB-LON-TEST',
             'level-01',
             'QSE-TEST',
-            actorUserId,
         );
 
         expect(
@@ -150,21 +139,6 @@ describe('FDD History Service - mocked tests', () => {
 
         expect(insertQuery.returning).toHaveBeenCalledWith('id');
         expect(insertQuery.execute).toHaveBeenCalledTimes(1);
-
-        expect(auditLogService.record).toHaveBeenCalledTimes(1);
-
-        expect(auditLogService.record).toHaveBeenCalledWith(
-            expect.anything(),
-            expect.objectContaining({
-                userId: actorUserId,
-                orgRefId: '7',
-                action: 'CREATE_FDD_HISTORY',
-                actionInfo: expect.objectContaining({
-                    records_created: 2,
-                    fdd_history_ids: ['15', '16'],
-                }),
-            }),
-        );
     });
 
     it('uses an existing identifier when creation returns nothing', async () => {
@@ -192,7 +166,6 @@ describe('FDD History Service - mocked tests', () => {
             'GB-LON-TEST',
             'level-01',
             'QSE-TEST',
-            actorUserId,
         );
 
         expect(
@@ -211,17 +184,6 @@ describe('FDD History Service - mocked tests', () => {
             }),
         ]);
 
-        expect(auditLogService.record).toHaveBeenCalledWith(
-            expect.anything(),
-            expect.objectContaining({
-                action: 'CREATE_FDD_HISTORY',
-                actionInfo: expect.objectContaining({
-                    device_ref_id: '202',
-                    records_created: 1,
-                    fdd_history_ids: ['15'],
-                }),
-            }),
-        );
     });
 
     it('does not insert history when the identifier cannot be found', async () => {
@@ -245,12 +207,10 @@ describe('FDD History Service - mocked tests', () => {
             'GB-LON-TEST',
             'level-01',
             'QSE-TEST',
-            actorUserId,
         );
 
         expect(database.db.insertInto).not.toHaveBeenCalled();
         expect(database.db.transaction).not.toHaveBeenCalled();
-        expect(auditLogService.record).not.toHaveBeenCalled();
     });
 
     it('does not insert records for an empty list', async () => {
@@ -260,12 +220,10 @@ describe('FDD History Service - mocked tests', () => {
             'GB-LON-TEST',
             'level-01',
             'QSE-TEST',
-            actorUserId,
         );
 
         expect(database.db.insertInto).not.toHaveBeenCalled();
-        expect(database.db.transaction).not.toHaveBeenCalled();
-        expect(auditLogService.record).not.toHaveBeenCalled();
+        expect(database.db.transaction).not.toHaveBeenCalled();;
     });
 
     it('lists FDD history scoped to the organisation', async () => {
@@ -296,6 +254,5 @@ describe('FDD History Service - mocked tests', () => {
             [7],
         );
 
-        expect(auditLogService.record).not.toHaveBeenCalled();
     });
 });

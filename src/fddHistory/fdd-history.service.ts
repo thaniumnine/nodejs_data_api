@@ -3,7 +3,6 @@ import { DatabaseService } from "../database/database.service";
 import { FddHistoryName } from "../database/db.types";
 import { OrganisationService } from "../organisations/organisations.service";
 import { DeviceIdentifierService, IDENTIFIER_TABLE_NAME } from "../deviceIdentifier/device-identifier.service";
-import { AuditLogService } from '../auditLogs/audit-log.service';
 
 export type FddHistoryRecord = {
   timestamp: string;
@@ -22,10 +21,9 @@ export class FddHistoryService {
     private readonly database: DatabaseService,
     private readonly organisationService: OrganisationService,
     private readonly identifierService: DeviceIdentifierService,
-    private readonly auditLogService: AuditLogService,
 
   ) { }
-  async createFddHistoryData(inputs: FddHistoryData, organisation: string, building: string, level: string, deviceId: string, actorUserId: string) {
+  async createFddHistoryData(inputs: FddHistoryData, organisation: string, building: string, level: string, deviceId: string) {
     if (!inputs.items.length) return;
     const metadata = await this.organisationService.queryOrganisationMetadata(organisation);
     const FddhistoryTableName = FDD_HISTORY_TABLE_NAME
@@ -39,7 +37,7 @@ export class FddHistoryService {
     const deviceRefId = deviceIdentifier.id;
 
     await this.database.db.transaction().execute(async (trx) => {
-      const created = await trx
+      const created = await this.database.db
         .insertInto(FddhistoryTableName as FddHistoryName)
         .values(
           inputs.items.map((input) => ({
@@ -52,21 +50,6 @@ export class FddHistoryService {
         )
         .returning('id')
         .execute();
-
-      await this.auditLogService.record(trx, {
-        userId: actorUserId,
-        orgRefId: String(metadata.id),
-        action: 'CREATE_FDD_HISTORY',
-        actionInfo: {
-          http_method: 'POST',
-          building,
-          level,
-          device_id: deviceId,
-          device_ref_id: String(deviceRefId),
-          records_created: created.length,
-          fdd_history_ids: created.map(record => String(record.id))
-        }
-      });
     });
   }
 

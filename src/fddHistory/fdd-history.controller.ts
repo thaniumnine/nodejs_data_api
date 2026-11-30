@@ -4,9 +4,6 @@
   import { number, string } from 'zod';
   import {  FddHistoryData, FddHistoryService} from './fdd-history.service'
 import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
-import { CurrentUser } from '../common/decorators/current-user.decorator';
-import { AuthenticatedUser } from '../common/types/authenticated-user.type';
-
 
   @UseGuards(JwtAuthGuard, OrganisationAccessGuard)
   @Controller()
@@ -30,9 +27,8 @@ import { AuthenticatedUser } from '../common/types/authenticated-user.type';
       @Param('level') level: string,
       @Param('device_id') deviceId: string,
       @Body() deviceHistoryData: FddHistoryData,
-      @CurrentUser() user: AuthenticatedUser,
     ) {
-      return this.historyService.createFddHistoryData(deviceHistoryData,organisation,building,level,deviceId, user.id);
+      return this.historyService.createFddHistoryData(deviceHistoryData,organisation,building,level,deviceId);
   }
 
   }
