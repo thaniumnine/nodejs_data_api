@@ -134,11 +134,10 @@ export class ScheduleEntriesController {
     @Body(new ZodValidationPipe(transferScheduleEntrySchema))
     body: TransferScheduleEntryBody,
   ) {
-    if (
-      process.env.ENABLE_LOCAL_SCHEDULE_TRANSFERS !== 'true' ||
-      process.env.NODE_ENV === 'production'
-    ) {
-      throw new ForbiddenException('Transfers are disabled.');
+    if (organisation.toLowerCase() !== 'simmtronic') {
+      throw new ForbiddenException(
+        'Transfers are not enabled for this organisation.'
+      );
     }
 
     return this.scheduleEntriesService.transferScheduleEntry(
