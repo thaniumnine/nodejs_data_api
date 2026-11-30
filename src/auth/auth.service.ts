@@ -48,12 +48,23 @@ export class AuthService {
       organisationName
     );
 
-    return this.createStandardUser(input, [orgRefId]);
+    return this.createStandardUser(
+      input,
+      [orgRefId],
+      {
+        actorUserId: admin.id,
+        orgRefId: String(orgRefId),
+      },
+    );
   }
 
   private async createStandardUser(
     input: CreateUserInput,
-    orgRefIds: string[] = []
+    orgRefIds: string[] = [],
+    audit?: {
+      actorUserId: string;
+      orgRefId: string;
+    },
   ): Promise<CreatedUser> {
     const passwordHash = await hashPassword(input.password);
 
@@ -63,7 +74,9 @@ export class AuthService {
       displayName: input.displayName,
       roles: ['user'],
       orgRefIds
-    });
+    },
+      audit,
+    );
 
     return {
       id: user.id,
