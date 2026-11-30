@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { HistoryService } from './history.service';
 import { HistoryController } from './history.controller';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
 
 describe('History Controller', () => {
     const ORGANISATION = "Simtronics"
@@ -20,9 +21,9 @@ describe('History Controller', () => {
     let mockHistoryService = {
         queryDeviceHistory: jest.fn(),
         createDeviceHistoryDataEvent: jest.fn(),
-        deleteDeviceHistoryDataEvent:jest.fn(),
-        queryDeviceHistoryWithPrefix:jest.fn(),
-        getDeviceNames:jest.fn()
+        deleteDeviceHistoryDataEvent: jest.fn(),
+        queryDeviceHistoryWithPrefix: jest.fn(),
+        getDeviceNames: jest.fn()
     }
 
     beforeEach(async () => {
@@ -35,10 +36,16 @@ describe('History Controller', () => {
                     useValue: mockHistoryService,
                 },
             ]
-        }).overrideGuard(JwtAuthGuard)
+        })
+            .overrideGuard(JwtAuthGuard)
             .useValue({
                 canActivate: jest.fn(() => true),
-            }).compile();
+            })
+            .overrideGuard(OrganisationAccessGuard)
+            .useValue({
+                canActivate: jest.fn(() => true),
+            })
+            .compile();
 
         controller = module.get<HistoryController>(HistoryController);
     });
@@ -66,38 +73,38 @@ describe('History Controller', () => {
 
     })
 
-       test('queryHistoryDataPrefix', async () => {
+    test('queryHistoryDataPrefix', async () => {
         mockHistoryService.queryDeviceHistoryWithPrefix.mockResolvedValue({ records: [], count: 0 });
         let mockQueryData = {
             from: FROM,
             to: TO,
             devicePrefix: DEVICE
         }
-           const result = await controller.queryHistoryDataPrefix(PARAMS, mockQueryData);
+        const result = await controller.queryHistoryDataPrefix(PARAMS, mockQueryData);
 
-           expect(mockHistoryService.queryDeviceHistoryWithPrefix).toHaveBeenCalledWith(
-               ORGANISATION,
-               BUILDING,
-               LEVEL,
-               mockQueryData,
-           );
-           expect(result).toEqual({ records: [], count: 0 })
+        expect(mockHistoryService.queryDeviceHistoryWithPrefix).toHaveBeenCalledWith(
+            ORGANISATION,
+            BUILDING,
+            LEVEL,
+            mockQueryData,
+        );
+        expect(result).toEqual({ records: [], count: 0 })
 
-       })
+    })
 
 
-    
-       test('getDeviceNames', async () => {
-           mockHistoryService.getDeviceNames.mockResolvedValue({ records: [], count: 0 });
-           const result = await controller.getDeviceNames(PARAMS, DEVICE);
 
-           expect(mockHistoryService.getDeviceNames).toHaveBeenCalledWith(
-               ORGANISATION,
-               BUILDING,
-               LEVEL,
-               DEVICE
-           );
-           expect(result).toEqual({ records: [], count: 0 })
+    test('getDeviceNames', async () => {
+        mockHistoryService.getDeviceNames.mockResolvedValue({ records: [], count: 0 });
+        const result = await controller.getDeviceNames(PARAMS, DEVICE);
+
+        expect(mockHistoryService.getDeviceNames).toHaveBeenCalledWith(
+            ORGANISATION,
+            BUILDING,
+            LEVEL,
+            DEVICE
+        );
+        expect(result).toEqual({ records: [], count: 0 })
 
     })
 
@@ -105,22 +112,23 @@ describe('History Controller', () => {
 
     test('createHistoryData', async () => {
 
-        let mockPostData ={items: [{
-            "version": "1.4.2",
-            "timestamp": "2026-03-25T16:16:31+00:00",
-            "points": {
-                "co2_level": {
-                    "present_value": 551
-                },
-                "total_volatile_organic_compounds": {
-                    "present_value": 31
+        let mockPostData = {
+            items: [{
+                "version": "1.4.2",
+                "timestamp": "2026-03-25T16:16:31+00:00",
+                "points": {
+                    "co2_level": {
+                        "present_value": 551
+                    },
+                    "total_volatile_organic_compounds": {
+                        "present_value": 31
+                    }
                 }
-            }
-        }]
-    }
+            }]
+        }
         mockHistoryService.createDeviceHistoryDataEvent.mockResolvedValue({ event: { mockPostData } });
 
-        const result = await controller.createHistoryData(PARAMS,DEVICE,mockPostData,);
+        const result = await controller.createHistoryData(PARAMS, DEVICE, mockPostData,);
 
         expect(mockHistoryService.createDeviceHistoryDataEvent).toHaveBeenCalledWith(
             mockPostData,
@@ -135,7 +143,7 @@ describe('History Controller', () => {
 
 
 
-    
+
 
     test('deleteDeviceHistoryDataEvent', async () => {
         const idsToDelete = ['QSE-9999'];
@@ -148,8 +156,8 @@ describe('History Controller', () => {
         expect(mockHistoryService.deleteDeviceHistoryDataEvent).toHaveBeenCalledWith(
             ORGANISATION,
             BUILDING,
-            LEVEL, 
-            idsToDelete, 
+            LEVEL,
+            idsToDelete,
             mockQueryData
         );
         expect(result).toBeUndefined();

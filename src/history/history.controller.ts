@@ -3,7 +3,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query, UseGuards 
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { HistoryService } from './history.service'
 import { DeviceHistoryData, QueryDeviceHistoryPrefixRecords, QueryDeviceHistoryPrefixSchema, QueryDeviceHistoryRecords, QueryDeviceHistorySchema } from './history.dto';
-import { OrganisationAccessGuard } from 'src/auth/organisation-access.guard';
+import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
 
 type HistoryDeviceParams = {
     organisation: string,

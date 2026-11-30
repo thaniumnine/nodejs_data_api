@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { TaskEntriesService } from './task-entries.service';
-import { OrganisationAccessGuard } from 'src/auth/organisation-access.guard';
+import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
 
 // Validate PostgreSQL BIGINT IDs.
 const idSchema = z.string().refine(

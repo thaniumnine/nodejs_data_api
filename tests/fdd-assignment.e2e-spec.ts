@@ -3,7 +3,6 @@ import { DatabaseService } from '../src/database/database.service';
 import { OrganisationService } from '../src/organisations/organisations.service';
 import { FddAssignmentService } from '../src/fddAssignment/fdd-assignment.service';
 import { AuditLogService } from '../src/auditLogs/audit-log.service';
-import { audit } from 'rxjs';
 
 describe('FDD Assignment Service - mocked tests', () => {
     let service: FddAssignmentService;

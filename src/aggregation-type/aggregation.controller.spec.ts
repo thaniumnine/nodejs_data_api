@@ -2,34 +2,41 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AggregationService } from './aggregation.service';
 import { AggregationController } from './aggregation.controller';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
 
 describe('History Controller', () => {
 
-    const ORGANISATION = "Simtronics"  
+    const ORGANISATION = "Simtronics"
 
     let controller: AggregationController;
     let mockAggregationService = {
         createDeviceType: jest.fn(),
-        list:jest.fn(),
-        getRequiredType:jest.fn(),
-        deleteAggregationMetadataEvent:jest.fn()
+        list: jest.fn(),
+        getRequiredType: jest.fn(),
+        deleteAggregationMetadataEvent: jest.fn()
     }
 
     beforeEach(async () => {
         jest.clearAllMocks();
         const module: TestingModule = await Test.createTestingModule({
             controllers: [AggregationController],
-            providers:[
+            providers: [
                 {
                     provide: AggregationService,
                     useValue: mockAggregationService
 
                 }
             ]
-        }).overrideGuard(JwtAuthGuard)
+        })
+            .overrideGuard(JwtAuthGuard)
             .useValue({
                 canActivate: jest.fn(() => true),
-            }).compile();
+            })
+            .overrideGuard(OrganisationAccessGuard)
+            .useValue({
+                canActivate: jest.fn(() => true),
+            })
+            .compile();
 
         controller = module.get<AggregationController>(AggregationController);
     });
@@ -54,10 +61,10 @@ describe('History Controller', () => {
             ]
         }
         mockAggregationService.createDeviceType.mockResolvedValue(CreateMockCreateQueryResult);
-        const result = await controller.createAggregationDeviceType(ORGANISATION,CreateMockCreateQueryResult);
+        const result = await controller.createAggregationDeviceType(ORGANISATION, CreateMockCreateQueryResult);
 
-        expect(mockAggregationService.createDeviceType).toHaveBeenCalledWith(ORGANISATION,CreateMockCreateQueryResult);
-        expect(result).toEqual( CreateMockCreateQueryResult )
+        expect(mockAggregationService.createDeviceType).toHaveBeenCalledWith(ORGANISATION, CreateMockCreateQueryResult);
+        expect(result).toEqual(CreateMockCreateQueryResult)
 
     })
 
@@ -90,42 +97,42 @@ describe('History Controller', () => {
 
     test('getDeviceType', async () => {
 
-        const getAllDeviceTypesQueryResult = 
-            {
-                "id": "54a1b2f2-0e74-45cb-a164-c24dc302b5e5",
-                "device_type": "acu",
-                "columns": [
-                    {
-                        "name": "room_temperature",
-                        "type": "numeric"
-                    },
-                    {
-                        "name": "room_temperature_setpoint",
-                        "type": "numeric"
-                    }
-                ],
-                "created_at": "2026-06-03T15:06:39.847Z"
-            }
-       let deviceType = "acu";
+        const getAllDeviceTypesQueryResult =
+        {
+            "id": "54a1b2f2-0e74-45cb-a164-c24dc302b5e5",
+            "device_type": "acu",
+            "columns": [
+                {
+                    "name": "room_temperature",
+                    "type": "numeric"
+                },
+                {
+                    "name": "room_temperature_setpoint",
+                    "type": "numeric"
+                }
+            ],
+            "created_at": "2026-06-03T15:06:39.847Z"
+        }
+        let deviceType = "acu";
         mockAggregationService.getRequiredType.mockResolvedValue(getAllDeviceTypesQueryResult);
-        const result = await controller.getDeviceType(ORGANISATION,deviceType);
+        const result = await controller.getDeviceType(ORGANISATION, deviceType);
 
-        expect(mockAggregationService.getRequiredType).toHaveBeenCalledWith(ORGANISATION,deviceType);
+        expect(mockAggregationService.getRequiredType).toHaveBeenCalledWith(ORGANISATION, deviceType);
         expect(result).toEqual(getAllDeviceTypesQueryResult)
 
     })
 
 
-    
+
     test('deleteDeviceHistoryDataEvent', async () => {
         const idsToDelete = ['QSE-9999'];
-        const result = await controller.deleteAggregationData(ORGANISATION,idsToDelete);
-        expect(mockAggregationService.deleteAggregationMetadataEvent).toHaveBeenCalledWith(ORGANISATION,idsToDelete);
+        const result = await controller.deleteAggregationData(ORGANISATION, idsToDelete);
+        expect(mockAggregationService.deleteAggregationMetadataEvent).toHaveBeenCalledWith(ORGANISATION, idsToDelete);
         expect(result).toBeUndefined();
 
     })
 
-    
+
 
 });
 
