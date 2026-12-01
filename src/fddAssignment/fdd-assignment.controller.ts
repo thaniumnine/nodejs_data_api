@@ -3,6 +3,9 @@ import { z } from 'zod';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { FddAssignmentService } from './fdd-assignment.service';
+import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
+import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../common/types/authenticated-user.type';
 
 const fddHistoryIdSchema = z.string().refine(
   (id) => /^[1-9]\d*$/.test(id) && BigInt(id) <= 9223372036854775807n,
@@ -14,7 +17,7 @@ const createAssignmentSchema = z.object({
 
 type CreateAssignmentBody = z.infer<typeof createAssignmentSchema>;
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, OrganisationAccessGuard)
 @Controller('organisations/:organisation/fdd/:fdd_history_id/assignments')
 export class FddAssignmentController {
   constructor(private readonly assignmentService: FddAssignmentService) { }
@@ -26,11 +29,13 @@ export class FddAssignmentController {
     fddHistoryId: string,
     @Body(new ZodValidationPipe(createAssignmentSchema))
     body: CreateAssignmentBody,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.assignmentService.createAssignment(
       organisation,
       fddHistoryId,
-      body.firebase_user_id
+      body.firebase_user_id,
+      user.id
     );
   }
 
@@ -48,7 +53,7 @@ export class FddAssignmentController {
 
 }
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, OrganisationAccessGuard)
 @Controller('organisations/:organisation/fdd')
 export class FddUnscheduledController {
     constructor(

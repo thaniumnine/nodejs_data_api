@@ -5,7 +5,7 @@ import { DB_SERVICE_RETURNED_RESULTS, EXPECTED_RESULTS } from './aggregation-typ
 import { OrganisationService } from '../organisations/organisations.service';
 describe('AggregationService', () => {
 
-  const ORGANISATION = "Simtronics"
+  const ORGANISATION = "simmtronic"
 
   let service: AggregationService;
   const mockDatabaseService = {

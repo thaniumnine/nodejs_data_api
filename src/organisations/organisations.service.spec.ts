@@ -4,7 +4,7 @@ import { OrganisationService } from '../organisations/organisations.service';
 import { expectSqlQuery, queryResult } from '../common/tests/util';
 describe('AggregationService', () => {
 
-    const ORGANISATION = "Simtronics"
+    const ORGANISATION = "simmtronic"
 
     const mockDatabaseService = {
         query: jest.fn(),

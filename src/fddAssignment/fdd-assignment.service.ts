@@ -3,6 +3,7 @@ import { DatabaseService } from '../database/database.service';
 import { FddAssignmentName, FddHistoryName } from '../database/db.types';
 import { OrganisationService } from '../organisations/organisations.service';
 import { quoteIdentifier } from '../common/sql/identifiers';
+import { AuditLogService } from '../auditLogs/audit-log.service';
 import { sql } from 'kysely';
 
 const FDD_ASSIGNMENT_TABLE_NAME = 'sim_fdd_assignment';
@@ -20,13 +21,15 @@ export class FddAssignmentService {
   constructor(
     private readonly database: DatabaseService,
     private readonly organisationService: OrganisationService,
+    private readonly auditLogService: AuditLogService,
   ) { }
 
 
   async createAssignment(
     organisation: string,
     fddHistoryId: string,
-    firebaseUserId: string
+    firebaseUserId: string,
+    actorUserId: string, //actorUseId is the user making the assignment
   ) {
     const metadata =
       await this.organisationService
@@ -79,7 +82,7 @@ export class FddAssignmentService {
       }
 
       // Normal assignment for unscheduled findings.
-      return trx
+      const assignment = await trx
         .insertInto(FDD_ASSIGNMENT_TABLE_NAME)
         .values({
           fdd_history_id: fddHistoryId,
@@ -92,8 +95,23 @@ export class FddAssignmentService {
           'firebase_user_id'
         ])
         .executeTakeFirstOrThrow();
+
+      await this.auditLogService.record(trx, {
+        userId: actorUserId,
+        orgRefId: String(metadata.id),
+        action: 'CREATE_FDD_ASSIGNMENT',
+        actionInfo: {
+          http_method: 'POST',
+          assignment_id: String(assignment.id),
+          fdd_history_id: fddHistoryId,
+          firebase_user_id: firebaseUserId
+        }
+      });
+
+      return assignment;
     });
   }
+
 
 
 

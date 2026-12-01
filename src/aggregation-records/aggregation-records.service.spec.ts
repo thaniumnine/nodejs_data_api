@@ -16,7 +16,7 @@ describe('AggregationRecordsService', () => {
     const FROM = '2026-06-08T00:00:00.000Z'
     const TO = '2026-06-09T00:00:00.000Z'
     const AGG_TYPE = 'mean'
-    const ORGANISATION = "Simtronics"
+    const ORGANISATION = "simmtronic"
     const BUILDING = "Waterside"
     const LEVEL = "level-00"
     

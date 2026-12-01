@@ -12,6 +12,7 @@ export interface UsersTable {
   password_hash: string;
   display_name: string | null;
   roles: JsonValue;
+  org_ref_ids: Generated<string[]>;
   is_active: ColumnType<boolean, boolean | undefined, boolean | undefined>;
   created_at: TimestampColumn;
   updated_at: TimestampColumn;
@@ -134,6 +135,15 @@ export type TaskEntriesTypeTable = {
   assignment_id: string;
 };
 
+export interface ApiAuditLogsTable {
+  id: Generated<string>;
+  timestamp: Generated<Date>;
+  user_id: string;
+  org_ref_id: string;
+  action: string;
+  action_info: JsonValue;
+}
+
 
 type BaseAggregationTable = {
     id: Generated<number>;
@@ -197,6 +207,7 @@ export type DB = {
   user_sessions: UserSessionsTable;
   device_metadata: DeviceMetadataTypeTable;
   organisations: OrganisationsTable;
+  api_audit_logs: ApiAuditLogsTable;
 } & AggregationsDeviceTypeTable & AggregationsTable & DeviceHistoryTables & FddHistoryTables & FddAssignmentTables & FddCommentTables & DeviceIdentifierTables & ScheduleEntriesTables & TaskEntriesTables;
 
 

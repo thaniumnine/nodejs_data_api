@@ -1,4 +1,3 @@
-
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DatabaseService } from '../../src/database/database.service';
 import { ConflictException, NotFoundException } from '@nestjs/common';
@@ -11,6 +10,8 @@ import {
     createScheduleTestApp,
     cleanupScheduleTestData,
 } from './schedule-test.helper';
+import { AuditLogService } from '../../src/auditLogs/audit-log.service';
+import { audit } from 'rxjs';
 
 const requestedTime = '1970-01-05T09:00:00.000Z';
 
@@ -123,22 +124,22 @@ describe('Schedule Rescheduler E2E', () => {
     // RESCHEDULING TESTS
     // -----------------------------------------
 
-    // it('PATCH - move a booking to another day', async () => {
-    //     const result = await app.inject({
-    //         method: 'PATCH',
-    //         url: `${taskUrl}/${entryId}`,
-    //         payload: {
-    //             scheduled_time: '1970-03-03T09:00:00.000Z',
-    //         },
-    //     });
-    //
-    //     expect(result.statusCode).toBe(200);
-    //
-    //     const body = JSON.parse(result.payload);
-    //
-    //     expect(body.scheduled_time)
-    //         .toBe('1970-03-03T09:00:00.000Z');
-    // });
+    it('PATCH - move a booking to another day', async () => {
+        const result = await app.inject({
+            method: 'PATCH',
+            url: `${taskUrl}/${entryId}`,
+            payload: {
+                scheduled_time: '1970-03-03T09:00:00.000Z',
+            },
+        });
+
+        expect(result.statusCode).toBe(200);
+
+        const body = JSON.parse(result.payload);
+
+        expect(body.scheduled_time)
+            .toBe('1970-03-03T09:00:00.000Z');
+    });
 
     it('PATCH - reject nonexistent booking', async () => {
         const result = await app.inject({
@@ -191,6 +192,11 @@ describe('Schedule Rescheduler - mocked tests', () => {
     let updateTable: jest.Mock;
     let rawSqlSpy: jest.SpyInstance;
     let sqlResults: SqlResult[];
+    let auditLogService: {
+        record: jest.Mock;
+    };
+
+    const actorUserId = '00000000-0000-4000-8000-000000000001';
 
     // Simulate owners, advisory lock and existing bookings.
     const mockSqlResults = (
@@ -206,6 +212,7 @@ describe('Schedule Rescheduler - mocked tests', () => {
             { rows: bookings }, // Existing bookings
         ];
     };
+
 
     beforeEach(() => {
         sourceQuery = makeSourceQuery();
@@ -247,9 +254,14 @@ describe('Schedule Rescheduler - mocked tests', () => {
                 .mockResolvedValue({ id: 1 }),
         };
 
+        auditLogService = {
+            record: jest.fn().mockResolvedValue(undefined),
+        };
+
         service = new ScheduleReschedulerService(
             database as unknown as DatabaseService,
             organisationService as unknown as OrganisationService,
+            auditLogService as unknown as AuditLogService,
         );
     });
 
@@ -263,6 +275,7 @@ describe('Schedule Rescheduler - mocked tests', () => {
         '1',
         'entry-1',
         { scheduled_time: requestedTime },
+        actorUserId,
     );
 
     // -----------------------------------------
@@ -276,6 +289,17 @@ describe('Schedule Rescheduler - mocked tests', () => {
         expect(updateQuery.set).toHaveBeenCalledWith({
             scheduled_time: requestedTime,
         });
+
+        expect(auditLogService.record).toHaveBeenCalledTimes(1);
+
+        expect(auditLogService.record).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                userId: actorUserId,
+                orgRefId: '1',
+                action: 'UPDATE_SCHEDULE_ENTRY',
+            }),
+        );
     });
 
     it('should ignore the source booking when checking conflicts', async () => {
@@ -289,6 +313,17 @@ describe('Schedule Rescheduler - mocked tests', () => {
         await expect(move()).resolves.toBeUndefined();
 
         expect(updateTable).toHaveBeenCalledTimes(1);
+
+        expect(auditLogService.record).toHaveBeenCalledTimes(1);
+
+        expect(auditLogService.record).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({
+                userId: actorUserId,
+                orgRefId: '1',
+                action: 'UPDATE_SCHEDULE_ENTRY',
+            }),
+        );
     });
 
     // -----------------------------------------

@@ -3,6 +3,7 @@ import { DatabaseService } from '../database/database.service';
 import { FddAssignmentName, FddCommentName } from '../database/db.types';
 import { OrganisationService } from '../organisations/organisations.service';
 import { quoteIdentifier } from '../common/sql/identifiers';
+import { AuditLogService } from '../auditLogs/audit-log.service';
 
 const FDD_ASSIGNMENT_TABLE_NAME = 'sim_fdd_assignment';
 const FDD_COMMENT_TABLE_NAME = 'sim_fdd_comment';
@@ -22,6 +23,7 @@ export class FddCommentService {
   constructor(
     private readonly database: DatabaseService,
     private readonly organisationService: OrganisationService,
+    private readonly auditLogService: AuditLogService,
   ) { }
 
 
@@ -30,8 +32,9 @@ export class FddCommentService {
     assignmentId: string,
     comment: string,
     firebaseUserId: string,
+    actorUserId: string,
     remainingMinutes?: number,
-    minutesWorked?: number
+    minutesWorked?: number,
   ) {
     const metadata =
       await this.organisationService.queryOrganisationMetadata(organisation);
@@ -47,25 +50,40 @@ export class FddCommentService {
     );
 
     // Create comment linked to the assignment
-    return this.database.db
-      .insertInto(commentTableName)
-      .values({
-        fdd_assignment_id: assignmentId,
-        comment,
-        firebase_user_id: firebaseUserId,
-        remaining_minutes: remainingMinutes ?? null,
-        minutes_worked: minutesWorked ?? null,
-      })
-      .returning([
-        'id',
-        'fdd_assignment_id',
-        'timestamp',
-        'comment',
-        'firebase_user_id',
-        'remaining_minutes',
-    'minutes_worked',
-      ])
-      .executeTakeFirstOrThrow();
+    return this.database.db.transaction().execute(async (trx) => {
+      const created = await trx
+        .insertInto(commentTableName)
+        .values({
+          fdd_assignment_id: assignmentId,
+          comment,
+          firebase_user_id: firebaseUserId,
+          remaining_minutes: remainingMinutes ?? null,
+          minutes_worked: minutesWorked ?? null
+        })
+        .returning([
+          'id',
+          'fdd_assignment_id',
+          'timestamp',
+          'comment',
+          'firebase_user_id',
+          'remaining_minutes',
+          'minutes_worked'
+        ])
+        .executeTakeFirstOrThrow();
+
+      await this.auditLogService.record(trx, {
+        userId: actorUserId,
+        orgRefId: String(metadata.id),
+        action: 'CREATE_FDD_COMMENT',
+        actionInfo: {
+          http_method: 'POST',
+          comment_id: String(created.id),
+          assignment_id: assignmentId
+        }
+      });
+
+      return created;
+    });
 
   }
 

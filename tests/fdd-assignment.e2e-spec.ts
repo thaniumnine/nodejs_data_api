@@ -2,6 +2,8 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../src/database/database.service';
 import { OrganisationService } from '../src/organisations/organisations.service';
 import { FddAssignmentService } from '../src/fddAssignment/fdd-assignment.service';
+import { AuditLogService } from '../src/auditLogs/audit-log.service';
+import { audit } from 'rxjs';
 
 // Mock Kysely raw SQL execution without accessing the database.
 jest.mock('kysely', () => {
@@ -29,6 +31,11 @@ describe('FDD Assignment Service - mocked tests', () => {
         };
     };
 
+    let auditLogService: {
+        record: jest.Mock;
+    };
+
+    const actorUserId = '00000000-0000-4000-8000-000000000001';
     let trx: {
         rawQuery: jest.Mock;
         insertInto: jest.Mock;
@@ -76,6 +83,10 @@ describe('FDD Assignment Service - mocked tests', () => {
             },
         };
 
+        auditLogService = {
+            record: jest.fn().mockResolvedValue(undefined),
+        };
+
         const organisationService = {
             queryOrganisationMetadata: jest.fn().mockResolvedValue({
                 id: 7,
@@ -85,13 +96,12 @@ describe('FDD Assignment Service - mocked tests', () => {
         service = new FddAssignmentService(
             database as unknown as DatabaseService,
             organisationService as unknown as OrganisationService,
+            auditLogService as unknown as AuditLogService,
         );
     });
 
     it('creates an assignment when the FDD finding belongs to the organisation', async () => {
-        const result = await service.createAssignment(
-            'simmtronic', '10', 'engineer-1'
-        );
+        const result = await service.createAssignment('simmtronic', '10', 'engineer-1', actorUserId);
 
         expect(database.db.transaction).toHaveBeenCalledTimes(1);
 
@@ -108,11 +118,24 @@ describe('FDD Assignment Service - mocked tests', () => {
             fdd_history_id: '10',
             firebase_user_id: 'engineer-1',
         });
+        expect(result).toEqual(expect.objectContaining({ id: '20', fdd_history_id: '10' }));
 
-        expect(result).toEqual(expect.objectContaining({
-            id: '20',
-            fdd_history_id: '10',
-        }));
+        expect(auditLogService.record).toHaveBeenCalledTimes(1);
+
+        expect(auditLogService.record).toHaveBeenCalledWith(
+            expect.anything(),
+            {
+                userId: actorUserId,
+                orgRefId: '7',
+                action: 'CREATE_FDD_ASSIGNMENT',
+                actionInfo: {
+                    http_method: 'POST',
+                    assignment_id: '20',
+                    fdd_history_id: '10',
+                    firebase_user_id: 'engineer-1'
+                }
+            }
+        );
     });
 
     it('rejects assignment creation for a missing or foreign FDD finding', async () => {
@@ -121,11 +144,11 @@ describe('FDD Assignment Service - mocked tests', () => {
             .mockResolvedValueOnce({ rows: [] })
             .mockResolvedValueOnce({ rows: [] });
 
-        await expect(
-            service.createAssignment('simmtronic', '999', 'engineer-1')
-        ).rejects.toThrow(NotFoundException);
+        await expect(service.createAssignment('simmtronic', '999', 'engineer-1', actorUserId))
+            .rejects.toThrow(NotFoundException);
 
         expect(trx.insertInto).not.toHaveBeenCalled();
+        expect(auditLogService.record).not.toHaveBeenCalled();
     });
 
     it('rejects reassignment when the FDD finding is already scheduled', async () => {
@@ -138,10 +161,11 @@ describe('FDD Assignment Service - mocked tests', () => {
             });
 
         await expect(
-            service.createAssignment('simmtronic', '10', 'engineer-2')
+            service.createAssignment('simmtronic', '10', 'engineer-2', actorUserId)
         ).rejects.toThrow(ConflictException);
 
         expect(trx.insertInto).not.toHaveBeenCalled();
+        expect(auditLogService.record).not.toHaveBeenCalled();
     });
 
     it('lists assignments newest first for a valid FDD finding', async () => {
