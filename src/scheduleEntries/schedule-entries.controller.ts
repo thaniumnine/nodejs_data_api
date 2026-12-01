@@ -134,11 +134,6 @@ export class ScheduleEntriesController {
     @Body(new ZodValidationPipe(transferScheduleEntrySchema))
     body: TransferScheduleEntryBody,
   ) {
-    if (organisation.toLowerCase() !== 'simmtronic') {
-      throw new ForbiddenException(
-        'Transfers are not enabled for this organisation.'
-      );
-    }
 
     return this.scheduleEntriesService.transferScheduleEntry(
       organisation,
