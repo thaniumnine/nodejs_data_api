@@ -143,12 +143,6 @@ export class ScheduleEntriesController {
     body: TransferScheduleEntryBody,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    if (
-      process.env.ENABLE_LOCAL_SCHEDULE_TRANSFERS !== 'true' ||
-      process.env.NODE_ENV === 'production'
-    ) {
-      throw new ForbiddenException('Transfers are disabled.');
-    }
 
     return this.scheduleEntriesService.transferScheduleEntry(
       organisation,
