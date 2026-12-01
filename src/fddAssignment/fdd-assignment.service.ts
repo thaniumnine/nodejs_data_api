@@ -1,8 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DatabaseService } from '../database/database.service';
 import { FddAssignmentName, FddHistoryName } from '../database/db.types';
 import { OrganisationService } from '../organisations/organisations.service';
 import { quoteIdentifier } from '../common/sql/identifiers';
+import { sql } from 'kysely';
 
 const FDD_ASSIGNMENT_TABLE_NAME = 'sim_fdd_assignment';
 const FDD_HISTORY_TABLE_NAME = 'sim_fdd_history';
@@ -28,42 +29,70 @@ export class FddAssignmentService {
     firebaseUserId: string
   ) {
     const metadata =
-      await this.organisationService.queryOrganisationMetadata(organisation);
+      await this.organisationService
+        .queryOrganisationMetadata(organisation);
 
-    const historyTableName = FDD_HISTORY_TABLE_NAME;
-    const assignmentTableName = FDD_ASSIGNMENT_TABLE_NAME;
+    return this.database.db.transaction().execute(async trx => {
 
-    // Check the FDD history record belongs to this organisation
-    const historyRecord = await this.database.query<{ id: string }>(
-      `SELECT dc.id
-     FROM ${quoteIdentifier(historyTableName)} dc
-     JOIN sim_device_identifier di
-       ON dc.device_ref_id = di.id
-     WHERE di.org_ref_id = $2
-       AND dc.id = $1`,
-      [fddHistoryId, metadata.id],
-    );
+      // Use the same organisation lock as the scheduler.
+      await sql`
+      SELECT pg_advisory_xact_lock(
+        hashtext('schedule-rescheduling'),
+        hashtext(${String(metadata.id)})
+      )
+    `.execute(trx);
 
-    if (!historyRecord.rows[0]) {
-      throw new NotFoundException(
-        `FDD record '${fddHistoryId}' not found`
-      );
-    }
+      // Verify the finding belongs to this organisation.
+      const historyRecord = await sql<{ id: string }>`
+      SELECT h.id::text AS id
+      FROM public.sim_fdd_history h
+      JOIN public.sim_device_identifier di
+        ON di.id = h.device_ref_id
+      WHERE h.id = ${fddHistoryId}
+        AND di.org_ref_id = ${metadata.id}
+    `.execute(trx);
 
-    // Create assignment linked to the history record
-    return this.database.db
-      .insertInto(assignmentTableName)
-      .values({
-        fdd_history_id: fddHistoryId,
-        firebase_user_id: firebaseUserId
-      })
-      .returning([
-        'id',
-        'fdd_history_id',
-        'timestamp',
-        'firebase_user_id'
-      ])
-      .executeTakeFirstOrThrow();
+      if (!historyRecord.rows[0]) {
+        throw new NotFoundException(
+          `FDD record '${fddHistoryId}' not found`
+        );
+      }
+
+      // Check whether the finding already has a booking.
+      const scheduled = await sql`
+      SELECT s.id
+      FROM public.schedule_entries s
+      JOIN public.task_entries te
+        ON te.task_id = s.task_id
+      JOIN public.sim_fdd_assignment a
+        ON a.id = te.assignment_id
+      WHERE a.fdd_history_id = ${fddHistoryId}
+        AND s.status <> 'Cancelled'
+      LIMIT 1
+    `.execute(trx);
+
+      if (scheduled.rows.length > 0) {
+        throw new ConflictException(
+          'This finding is already scheduled. ' +
+          'Reassign it through Team Calendar.'
+        );
+      }
+
+      // Normal assignment for unscheduled findings.
+      return trx
+        .insertInto(FDD_ASSIGNMENT_TABLE_NAME)
+        .values({
+          fdd_history_id: fddHistoryId,
+          firebase_user_id: firebaseUserId
+        })
+        .returning([
+          'id',
+          'fdd_history_id',
+          'timestamp',
+          'firebase_user_id'
+        ])
+        .executeTakeFirstOrThrow();
+    });
   }
 
 
@@ -111,24 +140,24 @@ export class FddAssignmentService {
   }
 
 
-async listUnscheduledAssignments(
+  async listUnscheduledAssignments(
     organisation: string,
     firebaseUserId: string,
-) {
+  ) {
     const metadata =
-        await this.organisationService.queryOrganisationMetadata(organisation);
+      await this.organisationService.queryOrganisationMetadata(organisation);
 
     const result = await this.database.query<{
-        fdd_history_id: string;
-        assignment_id: string;
-        firebase_user_id: string;
-        rule_id: string;
-        room: string;
-        building: string;
-        level: string;
-        device_id: string;
+      fdd_history_id: string;
+      assignment_id: string;
+      firebase_user_id: string;
+      rule_id: string;
+      room: string;
+      building: string;
+      level: string;
+      device_id: string;
     }>(
-        `
+      `
         WITH latest_assignments AS (
             SELECT DISTINCT ON (fdd_history_id)
                 id,
@@ -166,14 +195,14 @@ async listUnscheduledAssignments(
           )
         ORDER BY h.id DESC
         `,
-        [metadata.id, firebaseUserId],
+      [metadata.id, firebaseUserId],
     );
 
     return {
-        records: result.rows,
-        count: result.rows.length,
+      records: result.rows,
+      count: result.rows.length,
     };
-}
+  }
 
 
 
