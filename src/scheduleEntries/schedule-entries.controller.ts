@@ -134,12 +134,6 @@ export class ScheduleEntriesController {
     @Body(new ZodValidationPipe(transferScheduleEntrySchema))
     body: TransferScheduleEntryBody,
   ) {
-    if (
-      process.env.ENABLE_LOCAL_SCHEDULE_TRANSFERS !== 'true' ||
-      process.env.NODE_ENV === 'production'
-    ) {
-      throw new ForbiddenException('Transfers are disabled.');
-    }
 
     return this.scheduleEntriesService.transferScheduleEntry(
       organisation,
