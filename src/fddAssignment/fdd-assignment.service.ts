@@ -55,10 +55,6 @@ export class FddAssignmentService {
         AND di.org_ref_id = ${metadata.id}
     `.execute(trx);
 
-    // Create assignment linked to the history record
-    return this.database.db.transaction().execute(async (trx) => {
-      const assignment = await trx
-        .insertInto(assignmentTableName)
       if (!historyRecord.rows[0]) {
         throw new NotFoundException(
           `FDD record '${fddHistoryId}' not found`
@@ -86,7 +82,7 @@ export class FddAssignmentService {
       }
 
       // Normal assignment for unscheduled findings.
-      return trx
+      const assignment = await trx
         .insertInto(FDD_ASSIGNMENT_TABLE_NAME)
         .values({
           fdd_history_id: fddHistoryId,

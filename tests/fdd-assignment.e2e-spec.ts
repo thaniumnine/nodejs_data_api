@@ -3,6 +3,7 @@ import { DatabaseService } from '../src/database/database.service';
 import { OrganisationService } from '../src/organisations/organisations.service';
 import { FddAssignmentService } from '../src/fddAssignment/fdd-assignment.service';
 import { AuditLogService } from '../src/auditLogs/audit-log.service';
+import { audit } from 'rxjs';
 
 // Mock Kysely raw SQL execution without accessing the database.
 jest.mock('kysely', () => {
@@ -26,7 +27,6 @@ describe('FDD Assignment Service - mocked tests', () => {
     let database: {
         query: jest.Mock;
         db: {
-            insertInto: jest.Mock;
             transaction: jest.Mock;
         };
     };
@@ -58,28 +58,6 @@ describe('FDD Assignment Service - mocked tests', () => {
             }),
         };
 
-        const trx = {
-            insertInto: jest.fn(() => insertQuery),
-        };
-
-        database = {
-            query: jest.fn().mockResolvedValue({
-                rows: [{ id: '10' }],
-                rowCount: 1
-            }),
-            db: {
-                ...trx,
-                transaction: jest.fn().mockReturnValue({
-                    execute: jest.fn(
-                        async (callback: (transaction: typeof trx) => Promise<unknown>) =>
-                            callback(trx)
-                    ),
-                }),
-            },
-        };
-
-        auditLogService = {
-            record: jest.fn().mockResolvedValue(undefined),
         trx = {
             rawQuery: jest.fn(),
             insertInto: jest.fn(() => insertQuery),
@@ -103,6 +81,10 @@ describe('FDD Assignment Service - mocked tests', () => {
                     ) => callback(trx),
                 })),
             },
+        };
+
+        auditLogService = {
+            record: jest.fn().mockResolvedValue(undefined),
         };
 
         const organisationService = {
@@ -165,14 +147,8 @@ describe('FDD Assignment Service - mocked tests', () => {
         await expect(service.createAssignment('simmtronic', '999', 'engineer-1', actorUserId))
             .rejects.toThrow(NotFoundException);
 
-        expect(database.db.insertInto).not.toHaveBeenCalled();
-        expect(auditLogService.record).not.toHaveBeenCalled();
-        expect(database.db.transaction).not.toHaveBeenCalled();
-        await expect(
-            service.createAssignment('simmtronic', '999', 'engineer-1')
-        ).rejects.toThrow(NotFoundException);
-
         expect(trx.insertInto).not.toHaveBeenCalled();
+        expect(auditLogService.record).not.toHaveBeenCalled();
     });
 
     it('rejects reassignment when the FDD finding is already scheduled', async () => {
@@ -185,10 +161,11 @@ describe('FDD Assignment Service - mocked tests', () => {
             });
 
         await expect(
-            service.createAssignment('simmtronic', '10', 'engineer-2')
+            service.createAssignment('simmtronic', '10', 'engineer-2', actorUserId)
         ).rejects.toThrow(ConflictException);
 
         expect(trx.insertInto).not.toHaveBeenCalled();
+        expect(auditLogService.record).not.toHaveBeenCalled();
     });
 
     it('lists assignments newest first for a valid FDD finding', async () => {
