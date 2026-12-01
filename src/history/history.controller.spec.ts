@@ -5,7 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
 
 describe('History Controller', () => {
-    const ORGANISATION = "Simtronics"
+    const ORGANISATION = "simmtronic"
     const LEVEL = "Level-01"
     const BUILDING = "GB-LON-9212"
     const DEVICE = "acu-999999"

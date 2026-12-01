@@ -10,7 +10,7 @@ import { DeviceIdentifierService } from '../deviceIdentifier/device-identifier.s
 
 
 describe('HistoryService', () => {
-  const ORGANISATION = "Simtronics"
+  const ORGANISATION = "simmtronic"
   const BUILDING = 'GB-LON-9212'
   const LEVEL = 'Level-01'
   const ACU_DEVICE = 'acu-999999'

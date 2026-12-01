@@ -6,7 +6,7 @@ import { OrganisationAccessGuard } from '../auth/organisation-access.guard';
 
 describe('History Controller', () => {
 
-    const ORGANISATION = "Simtronics"
+    const ORGANISATION = "simmtronic"
 
     let controller: AggregationController;
     let mockAggregationService = {
