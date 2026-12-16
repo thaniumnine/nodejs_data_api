@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -71,7 +71,33 @@ export class RoomBookingsController {
         );
     }
 
-    
+    @Get()
+    listRoomBookings(
+        @Param('organisation') organisation: string,
+        @Query(new ZodValidationPipe(listRoomBookingsSchema))
+        query: ListRoomBookingsQuery,
 
+        @CurrentUser()
+        user: AuthenticatedUser,
+    ) {
+        return this.roomBookingsService.listRoomBookings(
+            organisation,
+            query,
+            user,
+        );
+    }
+
+    @Patch(':id/cancel')
+    cancelRoomBooking(
+        @Param('organisation') organisation: string,
+        @Param('id', new ZodValidationPipe(bookingIdSchema)) bookingId: string,
+        @CurrentUser() user: AuthenticatedUser,
+    ) {
+        return this.roomBookingsService.cancelRoomBooking(
+            organisation,
+            bookingId,
+            user,
+        );
+    }
 
 }
