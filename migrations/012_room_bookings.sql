@@ -1,0 +1,55 @@
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+CREATE TYPE public.room_booking_status AS ENUM (
+    'Confirmed',
+    'Cancelled'
+);
+
+CREATE TABLE public.room_bookings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    org_ref_id BIGINT NOT NULL
+        REFERENCES public.organisations(id),
+
+    building_ref TEXT NOT NULL,
+    room_ref TEXT NOT NULL,
+
+    user_id UUID NOT NULL
+        REFERENCES public.users(id),
+
+    start_time TIMESTAMPTZ NOT NULL,
+    end_time TIMESTAMPTZ NOT NULL,
+
+    status public.room_booking_status
+        NOT NULL DEFAULT 'Confirmed',
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT room_bookings_valid_times
+        CHECK (end_time > start_time),
+
+    CONSTRAINT room_bookings_valid_building
+        CHECK (btrim(building_ref) <> ''),
+
+    CONSTRAINT room_bookings_valid_room
+        CHECK (btrim(room_ref) <> ''),
+
+    CONSTRAINT room_bookings_no_overlap
+        EXCLUDE USING gist (
+            org_ref_id WITH =,
+            building_ref WITH =,
+            room_ref WITH =,
+            tstzrange(start_time, end_time, '[)') WITH &&
+        )
+        WHERE (status = 'Confirmed')
+);
+
+CREATE INDEX idx_room_bookings_org_time
+ON public.room_bookings (
+    org_ref_id,
+    start_time,
+    end_time
+);
+
+CREATE INDEX idx_room_bookings_user
+ON public.room_bookings (user_id);
