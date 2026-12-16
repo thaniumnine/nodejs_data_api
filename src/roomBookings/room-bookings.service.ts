@@ -98,7 +98,7 @@ export class RoomBookingsService {
         organisation: string,
         input: ListRoomBookingsInput,
         user: AuthenticatedUser,
-    ){
+    ) {
         const orgRefId =
             await this.authService.requireOrganisationAccess(
                 user,
@@ -113,7 +113,7 @@ export class RoomBookingsService {
             .where('start_time', '<', new Date(input.to))
             .where('end_time', '>', new Date(input.from));
 
-        if (input.building_ref !== undefined){
+        if (input.building_ref !== undefined) {
             query = query.where(
                 'building_ref',
                 '=',
@@ -121,7 +121,7 @@ export class RoomBookingsService {
             );
         }
 
-        if (input.room_ref !== undefined){
+        if (input.room_ref !== undefined) {
             query = query.where(
                 'room_ref',
                 '=',
@@ -145,10 +145,48 @@ export class RoomBookingsService {
         };
     }
 
-    
+    // PATCH: cancel an existing room booking
+    async cancelRoomBooking(
+        organisation: string,
+        bookingId: string,
+        user: AuthenticatedUser,
+    ) {
+        const orgRefId =
+            await this.authService.requireOrganisationAccess(
+                user,
+                organisation,
+            );
 
+        return this.database.db
+            .transaction()
+            .execute(async trx => {
 
+                const booking = await trx.updateTable('room_bookings')
+                    .set({ status: 'Cancelled', })
+                    .where('id', '=', bookingId)
+                    .where('org_ref_id', '=', orgRefId)
+                    .where('user_id', '=', user.id)
+                    .where('status', '=', 'Confirmed')
+                    .returningAll()
+                    .executeTakeFirst();
 
+                if (!booking) {
+                    throw new NotFoundException(
+                        'No active room booking found.'
+                    );
+                }
 
+                await this.auditLogService.record(trx, {
+                    userId: user.id,
+                    orgRefId,
+                    action: 'CANCEL_ROOM_BOOKING',
+                    actionInfo: {
+                        http_method: 'PATCH',
+                        booking_id: bookingId,
+                    }
+                });
 
+                return booking;
+            });
+    }
 }
