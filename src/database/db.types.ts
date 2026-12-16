@@ -146,12 +146,12 @@ export interface ApiAuditLogsTable {
 
 
 type BaseAggregationTable = {
-    id: Generated<number>;
-    device_ref_id:number;
-    device_id: string;
-    event_timestamp: TimestampColumn;
-    agg_type:string;
-    created_at: Generated<Date>;
+  id: Generated<number>;
+  device_ref_id: number;
+  device_id: string;
+  event_timestamp: TimestampColumn;
+  agg_type: string;
+  created_at: Generated<Date>;
 }
 type ColumnAggregationMetrics = {
   [columnName: string]: number
@@ -161,10 +161,10 @@ export type AggregationTypeTable = BaseAggregationTable & ColumnAggregationMetri
 
 
 export interface AggregationDeviceTypeTable {
-    id: Generated<number>;
-    device_type:string;
-    columns:JSONColumnType<AggregationDeviceTypeColumnRecord[]>;
-    created_at: Generated<Date>;
+  id: Generated<number>;
+  device_type: string;
+  columns: JSONColumnType<AggregationDeviceTypeColumnRecord[]>;
+  created_at: Generated<Date>;
 }
 
 
@@ -208,6 +208,7 @@ export type DB = {
   device_metadata: DeviceMetadataTypeTable;
   organisations: OrganisationsTable;
   api_audit_logs: ApiAuditLogsTable;
+  room_bookings: RoomBookingsTypeTable;
 } & AggregationsDeviceTypeTable & AggregationsTable & DeviceHistoryTables & FddHistoryTables & FddAssignmentTables & FddCommentTables & DeviceIdentifierTables & ScheduleEntriesTables & TaskEntriesTables;
 
 
@@ -266,3 +267,29 @@ export type User = Selectable<UsersTable>;
 export type NewUser = Insertable<UsersTable>;
 export type UpdateUser = Updateable<UsersTable>;
 export type UserSession = Selectable<UserSessionsTable>;
+
+
+export type RoomBookingStatus = | 'Confirmed' | 'Cancelled';
+
+export type RoomBookingsTypeTable = {
+  id: Generated<string>;
+  org_ref_id: string;
+  building_ref: string;
+  room_ref: string;
+  user_id: string;
+
+  start_time: ColumnType<
+    Date,
+    Date | string,
+    Date | string
+  >;
+
+  end_time: ColumnType<
+    Date,
+    Date | string,
+    Date | string
+  >;
+
+  status: Generated<RoomBookingStatus>;
+  created_at: Generated<Date>;
+};
