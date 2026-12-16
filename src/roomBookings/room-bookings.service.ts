@@ -93,6 +93,60 @@ export class RoomBookingsService {
         }
     }
 
+    //GET: retrieve list of room bookings within a date range
+    async listRoomBookings(
+        organisation: string,
+        input: ListRoomBookingsInput,
+        user: AuthenticatedUser,
+    ){
+        const orgRefId =
+            await this.authService.requireOrganisationAccess(
+                user,
+                organisation,
+            );
+
+        let query = this.database.db
+            .selectFrom('room_bookings')
+            .selectAll()
+            .where('org_ref_id', '=', orgRefId)
+            .where('status', '=', 'Confirmed')
+            .where('start_time', '<', new Date(input.to))
+            .where('end_time', '>', new Date(input.from));
+
+        if (input.building_ref !== undefined){
+            query = query.where(
+                'building_ref',
+                '=',
+                input.building_ref,
+            );
+        }
+
+        if (input.room_ref !== undefined){
+            query = query.where(
+                'room_ref',
+                '=',
+                input.room_ref,
+            );
+        }
+
+        const bookings = await query.orderBy('start_time', 'asc').execute();
+
+        //other occupants only need to know whether a room is booked, not the identity of the booking owner
+        const records = bookings.map(
+            ({ user_id, ...booking }) => ({
+                ...booking,
+                is_mine: user_id === user.id,
+            }),
+        );
+
+        return {
+            records,
+            count: records.length,
+        };
+    }
+
+    
+
 
 
 
