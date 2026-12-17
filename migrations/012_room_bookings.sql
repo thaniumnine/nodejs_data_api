@@ -14,8 +14,8 @@ CREATE TABLE public.room_bookings (
     building_ref TEXT NOT NULL,
     room_ref TEXT NOT NULL,
 
-    user_id UUID NOT NULL
-        REFERENCES public.users(id),
+    -- Firebase identity of the occupant who owns the booking.
+    firebase_user_id TEXT NOT NULL,
 
     start_time TIMESTAMPTZ NOT NULL,
     end_time TIMESTAMPTZ NOT NULL,
@@ -34,6 +34,9 @@ CREATE TABLE public.room_bookings (
     CONSTRAINT room_bookings_valid_room
         CHECK (btrim(room_ref) <> ''),
 
+    CONSTRAINT room_bookings_valid_user
+        CHECK (btrim(firebase_user_id) <> ''),
+
     CONSTRAINT room_bookings_no_overlap
         EXCLUDE USING gist (
             org_ref_id WITH =,
@@ -51,5 +54,6 @@ ON public.room_bookings (
     end_time
 );
 
-CREATE INDEX idx_room_bookings_user
-ON public.room_bookings (user_id);
+-- Improve retrieval of an occupant's personal bookings.
+CREATE INDEX idx_room_bookings_firebase_user
+ON public.room_bookings (firebase_user_id);

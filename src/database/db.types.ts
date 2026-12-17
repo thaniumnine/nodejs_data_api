@@ -276,7 +276,7 @@ export type RoomBookingsTypeTable = {
   org_ref_id: string;
   building_ref: string;
   room_ref: string;
-  user_id: string;
+  firebase_user_id: string;
 
   start_time: ColumnType<
     Date,

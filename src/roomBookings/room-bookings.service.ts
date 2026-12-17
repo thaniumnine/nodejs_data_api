@@ -37,6 +37,7 @@ export class RoomBookingsService {
         organisation: string,
         input: CreateRoomBookingInput,
         user: AuthenticatedUser,
+        firebaseUserId: string,
     ) {
         const orgRefId =
             await this.authService.requireOrganisationAccess(
@@ -52,7 +53,7 @@ export class RoomBookingsService {
                         org_ref_id: orgRefId,
                         building_ref: input.building_ref,
                         room_ref: input.room_ref,
-                        user_id: user.id,
+                        firebase_user_id: firebaseUserId,
                         start_time: input.start_time,
                         end_time: input.end_time,
                         status: 'Confirmed',
@@ -98,6 +99,7 @@ export class RoomBookingsService {
         organisation: string,
         input: ListRoomBookingsInput,
         user: AuthenticatedUser,
+        firebaseUserId: string,
     ) {
         const orgRefId =
             await this.authService.requireOrganisationAccess(
@@ -133,9 +135,9 @@ export class RoomBookingsService {
 
         //other occupants only need to know whether a room is booked, not the identity of the booking owner
         const records = bookings.map(
-            ({ user_id, ...booking }) => ({
+            ({ firebase_user_id, ...booking }) => ({
                 ...booking,
-                is_mine: user_id === user.id,
+                is_mine: firebase_user_id === user.id,
             }),
         );
 
@@ -150,6 +152,7 @@ export class RoomBookingsService {
         organisation: string,
         bookingId: string,
         user: AuthenticatedUser,
+        firebaseUserId: string,
     ) {
         const orgRefId =
             await this.authService.requireOrganisationAccess(
@@ -165,7 +168,7 @@ export class RoomBookingsService {
                     .set({ status: 'Cancelled', })
                     .where('id', '=', bookingId)
                     .where('org_ref_id', '=', orgRefId)
-                    .where('user_id', '=', user.id)
+                    .where('firebase_user_id', '=', user.id)
                     .where('status', '=', 'Confirmed')
                     .returningAll()
                     .executeTakeFirst();

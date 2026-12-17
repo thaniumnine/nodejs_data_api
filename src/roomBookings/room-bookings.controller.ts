@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards, Headers } from '@nestjs/common';
 import { z } from 'zod';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
@@ -63,11 +63,13 @@ export class RoomBookingsController {
         @Body(new ZodValidationPipe(createRoomBookingSchema))
         body: CreateRoomBookingBody,
         @CurrentUser() user: AuthenticatedUser,
+        @Headers('x-firebase-user-id') firebaseUserId: string,
     ) {
         return this.roomBookingsService.createRoomBooking(
             organisation,
             body,
             user,
+            firebaseUserId,
         );
     }
 
@@ -79,11 +81,13 @@ export class RoomBookingsController {
 
         @CurrentUser()
         user: AuthenticatedUser,
+        @Headers('x-firebase-user-id') firebaseUserId: string,
     ) {
         return this.roomBookingsService.listRoomBookings(
             organisation,
             query,
             user,
+            firebaseUserId,
         );
     }
 
@@ -92,11 +96,13 @@ export class RoomBookingsController {
         @Param('organisation') organisation: string,
         @Param('id', new ZodValidationPipe(bookingIdSchema)) bookingId: string,
         @CurrentUser() user: AuthenticatedUser,
+        @Headers('x-firebase-user-id') firebaseUserId: string,
     ) {
         return this.roomBookingsService.cancelRoomBooking(
             organisation,
             bookingId,
             user,
+            firebaseUserId
         );
     }
 
