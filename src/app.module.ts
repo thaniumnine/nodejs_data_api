@@ -13,9 +13,10 @@ import { FddAssignmentModule } from './fddAssignment/fdd-assignment.module';
 import { FddCommentModule } from './fddComment/fdd-comment.module';
 import { ScheduleEntriesModule } from './scheduleEntries/schedule-entries.module';
 import { TaskEntriesModule } from './task-entries/task-entries.module';
+import { RoomBookingsModule } from './roomBookings/room-bookings.module';
 
 @Module({
-  imports: [DatabaseModule, UsersModule, AuthModule, AggregationRecordsModule, AggregationModule, HistoryModule, DeviceMetadataModule, FddHistoryModule, FddAssignmentModule, FddCommentModule, ScheduleEntriesModule, TaskEntriesModule,],
+  imports: [DatabaseModule, UsersModule, AuthModule, AggregationRecordsModule, AggregationModule, HistoryModule, DeviceMetadataModule, FddHistoryModule, FddAssignmentModule, FddCommentModule, ScheduleEntriesModule, TaskEntriesModule, RoomBookingsModule,],
   controllers: [HealthController, HomeController]
 })
 export class AppModule { }
