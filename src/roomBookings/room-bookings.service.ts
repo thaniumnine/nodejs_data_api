@@ -24,6 +24,7 @@ export type ListRoomBookingsInput = {
     to: string;
     building_ref?: string;
     room_ref?: string;
+    mine_only?: 'true' | 'false';
 };
 
 @Injectable()
@@ -120,6 +121,13 @@ export class RoomBookingsService {
             .where('status', '=', 'Confirmed')
             .where('start_time', '<', new Date(input.to))
             .where('end_time', '>', new Date(input.from));
+
+        //optionally retrieve only current user's bookings
+        if (input.mine_only === 'true') {
+            query = query.where(
+                'firebase_user_id', '=', firebaseUserId,
+            );
+        }
 
         if (input.building_ref !== undefined) {
             query = query.where(
