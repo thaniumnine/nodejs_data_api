@@ -2,6 +2,8 @@ import {
     Injectable,
     ConflictException,
     NotFoundException,
+    BadGatewayException,
+    BadRequestException,
 } from '@nestjs/common';
 
 import { DatabaseService } from '../database/database.service';
@@ -44,6 +46,10 @@ export class RoomBookingsService {
                 user,
                 organisation,
             );
+
+        if (Date.parse(input.start_time) < Date.now()) {
+            throw new BadRequestException('Cannot create a reservation in the past.',);
+        }
 
         try {
             return await this.database.db.transaction().execute(async trx => {
