@@ -36,6 +36,7 @@ const listRoomBookingsSchema = z.object({
     to: timestampSchema,
     building_ref: referenceSchema.optional(),
     room_ref: referenceSchema.optional(),
+    mine_only: z.enum(['true', 'false']).optional(),
 }).strict().refine(
     query =>
         Date.parse(query.to) >
