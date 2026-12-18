@@ -137,7 +137,7 @@ export class RoomBookingsService {
         const records = bookings.map(
             ({ firebase_user_id, ...booking }) => ({
                 ...booking,
-                is_mine: firebase_user_id === user.id,
+                is_mine: firebase_user_id === firebaseUserId,
             }),
         );
 
@@ -168,7 +168,7 @@ export class RoomBookingsService {
                     .set({ status: 'Cancelled', })
                     .where('id', '=', bookingId)
                     .where('org_ref_id', '=', orgRefId)
-                    .where('firebase_user_id', '=', user.id)
+                    .where('firebase_user_id', '=', firebaseUserId)
                     .where('status', '=', 'Confirmed')
                     .returningAll()
                     .executeTakeFirst();
