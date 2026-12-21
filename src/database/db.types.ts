@@ -209,6 +209,7 @@ export type DB = {
   organisations: OrganisationsTable;
   api_audit_logs: ApiAuditLogsTable;
   room_bookings: RoomBookingsTypeTable;
+  guest_bookings: GuestBookingsTypeTable;
 } & AggregationsDeviceTypeTable & AggregationsTable & DeviceHistoryTables & FddHistoryTables & FddAssignmentTables & FddCommentTables & DeviceIdentifierTables & ScheduleEntriesTables & TaskEntriesTables;
 
 
@@ -293,3 +294,14 @@ export type RoomBookingsTypeTable = {
   status: Generated<RoomBookingStatus>;
   created_at: Generated<Date>;
 };
+
+export type GuestBookingStatus = | 'Registered' | 'Arrived' | 'Completed' | 'Cancelled';
+
+export type GuestBookingsTypeTable = {
+  id: Generated<string>;
+  room_booking_id: string;
+  guest_name_encrypted: string;
+  guest_email_encrypted: string;
+  status: Generated<GuestBookingStatus>;
+  created_at: Generated<Date>;
+}
