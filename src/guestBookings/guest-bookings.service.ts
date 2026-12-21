@@ -22,7 +22,7 @@ export type CreateGuestBookingInput = {
     guest_email: string;
 }
 
-export type ListGuestBookingInput = {
+export type ListGuestBookingsInput = {
     from: string;
     to: string;
     room_booking_id?: string;
@@ -113,5 +113,82 @@ export class GuestBookingService {
                 created_at: guest.created_at,
             };
         })
+    }
+
+    // GET: retrieve the host's guest bookings within a date range
+    async listGuestBookings(
+        organisation: string,
+        input: ListGuestBookingsInput,
+        user: AuthenticatedUser,
+        firebaseUserId: string,
+    ) {
+        if (!firebaseUserId) {
+            throw new UnauthorizedException();
+        }
+
+        const orgRefId =
+            await this.authService.requireOrganisationAccess(
+                user,
+                organisation,
+            );
+
+        let query = this.database.db
+            .selectFrom('guest_bookings as g')
+            .innerJoin(
+                'room_bookings as r',
+                'r.id',
+                'g.room_booking_id',
+            )
+            .select([
+                'g.id',
+                'g.room_booking_id',
+                'g.guest_name_encrypted',
+                'g.guest_email_encrypted',
+                'g.status',
+                'g.created_at',
+                'r.building_ref',
+                'r.room_ref',
+                'r.start_time',
+                'r.end_time',
+                'r.status as room_booking_status',
+            ])
+            .where('r.org_ref_id', '=', orgRefId)
+            .where('r.firebase_user_id', '=', firebaseUserId)
+            .where('r.start_time', '<', new Date(input.to))
+            .where('r.end_time', '>', new Date(input.from));
+
+        // Optionally retrieve guests for a specific reservation.
+        if (input.room_booking_id !== undefined) {
+            query = query.where(
+                'g.room_booking_id',
+                '=',
+                input.room_booking_id,
+            );
+        }
+
+        const guests = await query
+            .orderBy('r.start_time', 'asc')
+            .execute();
+
+        // Only decrypt records belonging to the authorised host.
+        const records = guests.map(
+            ({
+                guest_name_encrypted,
+                guest_email_encrypted,
+                ...guest
+            }) => ({
+                ...guest,
+                guest_name:
+                    decryptGuestValue(guest_name_encrypted),
+                guest_email:
+                    decryptGuestValue(guest_email_encrypted),
+            }),
+        );
+
+        return {
+            records,
+            count: records.length,
+        };
+
     }
 }
