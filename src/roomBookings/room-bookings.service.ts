@@ -193,6 +193,17 @@ export class RoomBookingsService {
                     );
                 }
 
+                // Cancel any pending guest registrations for this room.
+                const cancelledGuests = await trx
+                    .updateTable('guest_bookings')
+                    .set({
+                        status: 'Cancelled',
+                    })
+                    .where('room_booking_id', '=', bookingId)
+                    .where('status', '=', 'Registered')
+                    .returning('id')
+                    .execute();
+
                 await this.auditLogService.record(trx, {
                     userId: user.id,
                     orgRefId,
@@ -200,6 +211,8 @@ export class RoomBookingsService {
                     actionInfo: {
                         http_method: 'PATCH',
                         booking_id: bookingId,
+                        cancelled_guest_count: cancelledGuests.length,
+                        cancelled_guest_ids: cancelledGuests.map(guest => guest.id),
                     }
                 });
 

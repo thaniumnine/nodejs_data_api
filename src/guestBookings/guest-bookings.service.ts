@@ -3,18 +3,15 @@ import {
     NotFoundException,
     BadRequestException,
     UnauthorizedException,
+    ConflictException,
 } from '@nestjs/common';
 
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from '../auth/auth.service';
 import { AuditLogService } from '../auditLogs/audit-log.service';
-
 import type { AuthenticatedUser } from '../common/types/authenticated-user.type';
-
-import {
-    encryptGuestValue,
-    decryptGuestValue,
-} from './guest-encryption.utils';
+import { encryptGuestValue, decryptGuestValue, } from './guest-encryption.utils';
+import type { GuestBookingStatus } from '../database/db.types';
 
 export type CreateGuestBookingInput = {
     room_booking_id: string;
@@ -27,6 +24,21 @@ export type ListGuestBookingsInput = {
     to: string;
     room_booking_id?: string;
 }
+
+export type UpdateGuestStatusInput = {
+    status: Exclude<GuestBookingStatus, 'Registered'>;
+};
+
+// we dont want users accidentally changing a completed visit back to Registered
+const allowedStatusTransitions: Record<
+    GuestBookingStatus,
+    GuestBookingStatus[]
+> = {
+    Registered: ['Arrived', 'Cancelled'],
+    Arrived: ['Completed'],
+    Completed: [],
+    Cancelled: [],
+};
 
 @Injectable()
 export class GuestBookingService {
@@ -190,5 +202,118 @@ export class GuestBookingService {
             count: records.length,
         };
 
+    }
+
+    // PATCH: update the status of a guest registration.
+    async updateGuestStatus(
+        organisation: string,
+        guestBookingId: string,
+        input: UpdateGuestStatusInput,
+        user: AuthenticatedUser,
+        firebaseUserId: string,
+    ) {
+        if (!firebaseUserId) {
+            throw new UnauthorizedException();
+        }
+
+        const orgRefId =
+            await this.authService.requireOrganisationAccess(
+                user,
+                organisation,
+            );
+
+        return this.database.db.transaction().execute(async trx => {
+
+            // Verify ownership and lock the associated room booking.
+            const roomBooking = await trx
+                .selectFrom('room_bookings')
+                .select(['id', 'status'])
+                .where('org_ref_id', '=', orgRefId)
+                .where('firebase_user_id', '=', firebaseUserId)
+                .where('id', '=', eb =>
+                    eb.selectFrom('guest_bookings')
+                        .select('room_booking_id')
+                        .where('id', '=', guestBookingId)
+                )
+                .forUpdate()
+                .executeTakeFirst();
+
+            if (!roomBooking) {
+                throw new NotFoundException(
+                    'Guest booking not found.',
+                );
+            }
+
+            const guest = await trx
+                .selectFrom('guest_bookings')
+                .select(['id', 'status'])
+                .where('id', '=', guestBookingId)
+                .where('room_booking_id', '=', roomBooking.id)
+                .executeTakeFirst();
+
+            if (!guest) {
+                throw new NotFoundException(
+                    'Guest booking not found.',
+                );
+            }
+
+            // Validate the requested status change.
+            if (
+                !allowedStatusTransitions[guest.status]
+                    .includes(input.status)
+            ) {
+                throw new ConflictException(
+                    `Cannot change guest status from ${guest.status
+                    } to ${input.status}.`,
+                );
+            }
+
+            // Prevent arrival against a cancelled reservation.
+            if (
+                input.status === 'Arrived' &&
+                roomBooking.status !== 'Confirmed'
+            ) {
+                throw new ConflictException(
+                    'The associated room reservation is cancelled.',
+                );
+            }
+
+            const updatedGuest = await trx
+                .updateTable('guest_bookings')
+                .set({
+                    status: input.status,
+                })
+                .where('id', '=', guestBookingId)
+                .where('status', '=', guest.status)
+                .returning([
+                    'id',
+                    'room_booking_id',
+                    'status',
+                    'created_at',
+                ])
+                .executeTakeFirst();
+
+            if (!updatedGuest) {
+                throw new ConflictException(
+                    'Guest status has already changed.',
+                );
+            }
+
+            await this.auditLogService.record(trx, {
+                userId: user.id,
+                orgRefId,
+                action: 'UPDATE_GUEST_BOOKING_STATUS',
+                actionInfo: {
+                    http_method: 'PATCH',
+                    guest_booking_id: guestBookingId,
+                    room_booking_id: roomBooking.id,
+                    previous_status: guest.status,
+                    new_status: input.status,
+                    actor_firebase_user_id: firebaseUserId,
+                },
+            });
+
+            return updatedGuest;
+        });
     }
 }
