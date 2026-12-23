@@ -210,6 +210,7 @@ export type DB = {
   api_audit_logs: ApiAuditLogsTable;
   room_bookings: RoomBookingsTypeTable;
   guest_bookings: GuestBookingsTypeTable;
+  desk_bookings: DeskBookingsTypeTable;
 } & AggregationsDeviceTypeTable & AggregationsTable & DeviceHistoryTables & FddHistoryTables & FddAssignmentTables & FddCommentTables & DeviceIdentifierTables & ScheduleEntriesTables & TaskEntriesTables;
 
 
@@ -295,6 +296,21 @@ export type RoomBookingsTypeTable = {
   created_at: Generated<Date>;
 };
 
+export type CreateRoomBookingInput = {
+    building_ref: string;
+    room_ref: string;
+    start_time: string;
+    end_time: string;
+};
+
+export type ListRoomBookingsInput = {
+    from: string;
+    to: string;
+    building_ref?: string;
+    room_ref?: string;
+    mine_only?: 'true' | 'false';
+};
+
 export type GuestBookingStatus = | 'Registered' | 'Arrived' | 'Completed' | 'Cancelled';
 
 export type GuestBookingsTypeTable = {
@@ -305,3 +321,35 @@ export type GuestBookingsTypeTable = {
   status: Generated<GuestBookingStatus>;
   created_at: Generated<Date>;
 }
+
+export type DeskBookingStatus = | 'Confirmed' | 'Cancelled';
+
+export type DeskBookingsTypeTable = {
+  id: Generated<string>;
+  org_ref_id: string,
+  building_ref: string,
+  desk_ref: string,
+  firebase_user_id: string;
+
+  start_time: ColumnType<Date, Date | string, Date | string>;
+  end_time: ColumnType<Date, Date | string, Date | string>;
+
+  status: Generated<DeskBookingStatus>;
+  created_at: Generated<Date>;
+
+}
+
+export type CreateDeskBookingInput = {
+    building_ref: string;
+    desk_ref: string;
+    start_time: string;
+    end_time: string;
+};
+
+export type ListDeskBookingsInput = {
+    from: string;
+    to: string;
+    building_ref?: string;
+    desk_ref?: string;
+    mine_only?: 'true' | 'false';
+};
