@@ -11,21 +11,7 @@ import { AuthService } from '../auth/auth.service';
 import { AuditLogService } from '../auditLogs/audit-log.service';
 import type { AuthenticatedUser } from '../common/types/authenticated-user.type';
 import { OrganisationService } from 'src/organisations/organisations.service';
-
-export type CreateRoomBookingInput = {
-    building_ref: string;
-    room_ref: string;
-    start_time: string;
-    end_time: string;
-};
-
-export type ListRoomBookingsInput = {
-    from: string;
-    to: string;
-    building_ref?: string;
-    room_ref?: string;
-    mine_only?: 'true' | 'false';
-};
+import { CreateRoomBookingInput, ListRoomBookingsInput } from 'src/database/db.types';
 
 @Injectable()
 export class RoomBookingsService {
