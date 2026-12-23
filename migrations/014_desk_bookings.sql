@@ -1,8 +1,8 @@
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 CREATE TYPE public.desk_booking_status as ENUM (
-    "Confirmed",
-    "Cancelled"
+    'Confirmed',
+    'Cancelled'
 );
 
 
@@ -27,9 +27,10 @@ CREATE TYPE public.desk_booking_status as ENUM (
 
 
 CREATE TABLE public.desk_bookings (
-    id UID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
-    org_ref_id BIGINT NOT NULL,
+    org_ref_id BIGINT NOT NULL
+        REFERENCES public.organisations(id),
     building_ref TEXT NOT NULL,
     desk_ref TEXT NOT NULL,
     firebase_user_id TEXT NOT NULL,
